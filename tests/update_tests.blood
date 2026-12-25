@@ -1,0 +1,92 @@
+/// Offering a new version, and reading what GitHub says about it.
+namespace cue
+
+test "a new version waits for a yes, and nothing is installed before it" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        assert !hinting(b.s)
+        checked(mut b.s)
+        assert hinting(b.s) && b.s.page == .Search && b.s.work == .Idle
+        assert b.s.newest == "9.0.0" && b.s.notes.len() == 1 && b.s.notes[0] == "Quicker search"
+        b.w.invalidate()
+        redraw(mut b)
+        send(mut b, .Activate { id: ui.key("launcher").child("page").child("foot").child("update") })
+        assert b.s.page == .Update && b.s.work == .Idle
+        press(mut b, .Enter)
+        assert b.s.work == .Installing
+        // Leaving while it installs doesn't count as a no.
+        press(mut b, .Escape)
+        assert b.s.page == .Search && b.s.prefs.skipped == "" && hinting(b.s)
+        update_failed(mut b.s)
+        assert b.s.work == .Idle && !b.s.update_problem.is_empty()
+    }
+}
+
+test "Not now hides the hint for that version, also after a restart" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        checked(mut b.s)
+        send(mut b, .Commit { text: "upd" })
+        assert name_at(b.s, 0) == "Update Cue to 9.0.0"
+        press(mut b, .Enter)
+        assert b.s.page == .Update && b.s.shown
+        press(mut b, .Escape)
+        assert b.s.page == .Search && b.s.work == .Idle && !hinting(b.s)
+        assert cue.prefs.load("/me").skipped == "9.0.0"
+        checked(mut b.s)
+        assert !hinting(b.s)
+        b.s.newest = "9.0.1"
+        assert hinting(b.s)
+    }
+}
+
+test "the update is found by typing but isn't listed among the apps" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        checked(mut b.s)
+        press(mut b, .Hotkey { id: HOTKEY })
+        press(mut b, .Hotkey { id: HOTKEY })
+        assert b.s.found.len() == 11
+        for i in b.s.found { assert b.s.apps[i].path != UPDATE_ROW }
+    }
+}
+
+test "checking by hand says how it went, and the daily check fails quietly" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        update_failed(mut b.s)
+        assert b.s.update_problem.is_empty()
+        b.s.updatable = true
+        press(mut b, .Char { ch: ',' }, true)
+        let row = ui.key("settings").child("body").child("updates")
+        send(mut b, .Activate { id: row.child("check") })
+        assert b.s.work == .Checking
+        update_failed(mut b.s)
+        assert b.s.work == .Idle && !b.s.update_problem.is_empty()
+        b.w.invalidate()
+        redraw(mut b)
+        send(mut b, .Activate { id: row.child("switch") })
+        assert !b.s.prefs.updates && !cue.prefs.load("/me").updates
+    }
+}
+
+test "versions compare by number, and anything odd is not newer" {
+    assert cue.release.newer("0.1.0", "0.0.0")
+    assert cue.release.newer("0.10.0", "0.9.9")
+    assert cue.release.newer("1.0", "0.9")
+    assert !cue.release.newer("0.1.0", "0.1.0")
+    assert !cue.release.newer("0.1", "0.1.0")
+    assert !cue.release.newer("0.1.0", "0.2.0")
+    assert !cue.release.newer("", "0.0.0")
+    assert !cue.release.newer("1.0-beta", "0.0.0")
+}
+
+test "release notes read as plain lines" {
+    let n = cue.release.notes("## What's Changed\r\n* **Faster** `search` by @me in https://github.com/x/y/pull/3\n\n- See [the guide](https://x.y) now\n**Full Changelog**: https://x.y", 7)
+    assert n.len() == 2
+    assert n[0] == "Faster search"
+    assert n[1] == "See the guide now"
+    let many = cue.release.notes("a\nb\nc\nd", 3)
+    assert many.len() == 3 && many[2] == "And more, on GitHub."
+    assert cue.release.notes("", 7).is_empty()
+}

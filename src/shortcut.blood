@@ -1,0 +1,33 @@
+/// Recording a new shortcut, and naming the one there is.
+namespace cue
+
+/// What to call the shortcut on this keyboard.
+pub fn name_hotkey(mut s: State) needs { Mac } {
+    let out: [u8; 16] = [0; 16]
+    let n = Mac.key_text(s.prefs.hotkey.code, mut out)
+    let typed: Option<str> = try std.text.from_utf8_slice(out[0..n])
+    s.keys = cue.hotkey.pieces(s.prefs.hotkey, typed ?? "")
+}
+
+priv fn stop_recording(mut s: State) needs { Mac } {
+    if s.recording { Mac.record_stop() }
+    s.recording = false
+}
+
+priv fn recorded(mut s: State) needs { Mac, std.sys.Fs } {
+    if !s.recording { return }
+    let h = cue.hotkey.Hotkey { code: Mac.recorded_code(), mods: Mac.recorded_mods() }
+    if !cue.hotkey.usable(h) {
+        s.hotkey_problem = "Hold ⌘, ⌥ or ⌃ with a key."
+        return
+    }
+    stop_recording(mut s)
+    if Mac.key_taken(h.code, h.mods) == 1 {
+        s.hotkey_problem = "macOS already uses that shortcut. Pick another, or turn it off in System Settings › Keyboard › Keyboard Shortcuts."
+        return
+    }
+    s.hotkey_problem = ""
+    s.prefs.hotkey = h
+    name_hotkey(mut s)
+    save(mut s)
+}

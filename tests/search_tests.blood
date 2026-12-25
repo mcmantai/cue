@@ -1,0 +1,36 @@
+/// Which apps there are, and what a search finds.
+namespace cue
+
+test "apps are found in folders but not inside other apps" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        assert b.s.shown
+        assert b.s.apps.len() == 11
+        assert name_at(b.s, 0) == "Calendar" && name_at(b.s, 1) == "IDLE"
+    }
+}
+
+/// The names found for `query`, in order, each followed by a comma.
+fn found(names: Vec<str>, query: str) -> str {
+    let apps: Vec<cue.apps.App> = []
+    for n in names { apps.push(cue.apps.App { name: n.clone(), path: "" }) }
+    let out = ""
+    for i in cue.apps.search(apps, query) { out = "$out${names[i]}," }
+    out
+}
+
+test "a search finds only names that hold its letters together" {
+    let mac: Vec<str> = ["Bluetooth File Exchange", "FaceTime", "Finder", "FindMy", "Magnifier", "Safari", "System Information"]
+    assert found(mac, "fi") == "Finder,FindMy,Bluetooth File Exchange,Magnifier,"
+    assert found(mac, "FIND") == "Finder,FindMy,"
+    assert found(mac, " system inf ") == "System Information,"
+    assert found(mac, "sfr") == ""
+}
+
+test "the start of the name comes first, then the start of a word, then the middle" {
+    let dev: Vec<str> = ["Xcode", "Café Écran", "CodeRunner", "FaceTime", "Sentiment", "Visual Studio Code"]
+    assert found(dev, "code") == "CodeRunner,Visual Studio Code,Xcode,"
+    assert found(dev, "tim") == "FaceTime,Sentiment,"
+    assert found(dev, "écr") == "Café Écran,"
+    assert found(dev, "vsc") == ""
+}

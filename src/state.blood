@@ -1,30 +1,9 @@
 /// What Cue is showing, and what each message does to it.
 namespace cue
 
-pub const WIDTH: f32 = 680.0
-/// The search field's part of the window.
-pub const TOP: f32 = 66.0
-/// The settings and the update page are always this high, and the search is with a full list.
-pub const HEIGHT: f32 = 472.0
-pub const ROW: f32 = 44.0
-/// The search without its list: the field, the footer, the lines and the space around the list.
-priv const FRAME: f32 = TOP + 54.0
-/// The most apps in sight.
-pub const ROWS: u64 = 8
-/// How many of the apps opened lately are remembered.
-pub const RECENT: u64 = 5
-/// The line that says "Recent" or "All apps", above the first app it is about. The two take the place of one app.
-pub const HEAD: f32 = ROW / 2.0
-
 /// What the window is showing.
 @derive(Copy, Eq)
 pub enum Page { Search, Settings, Update }
-
-@derive(Copy, Eq)
-pub enum Work { Idle, Checking, Installing }
-
-/// Stands for the update among the apps, in place of a path.
-pub const UPDATE_ROW: str = "cue:update"
 
 @derive(Copy, Eq)
 pub enum Login { Off, On, NeedsApproval, Unavailable }
@@ -118,112 +97,6 @@ pub fn dark(s: State) -> bool {
     match s.prefs.theme { .System => s.system_dark, .Light => false, .Dark => true }
 }
 
-/// Whether app `i` in the list has a line above it that starts a part of the list.
-pub fn headed(i: u64, recent: u64) -> bool { recent > 0 && (i == 0 || i == recent) }
-
-/// How far down the list app `i` starts, its line included.
-priv fn above(i: u64, recent: u64) -> f32 {
-    i.to_f32() * ROW + if recent == 0 || i == 0 { 0.0 } else if i <= recent { HEAD } else { HEAD * 2.0 }
-}
-
-/// How many apps are in sight.
-pub fn in_sight(s: State) -> u64 {
-    std.num.min<u64>(s.found.len(), if s.recent > 0 { ROWS - 1 } else { ROWS })
-}
-
-priv fn rows(n: u64, recent: u64, view: f32) -> ui.VList {
-    let heights: Vec<i64> = []
-    let heads: Vec<bool> = []
-    for i in 0..n { heights.push(ui.engine.units(if headed(i, recent) { ROW + HEAD } else { ROW })); heads.push(false) }
-    ui.VList.from(std.num.max<u64>(n, 1), 0, heights, heads, view, ROW)
-}
-
-pub fn refilter(mut s: State) {
-    s.menu = false
-    s.found = cue.apps.search(s.apps, s.query)
-    // The update is found by typing, and isn't one of the apps to browse. It is always the last.
-    if s.query.trim().is_empty() && offered(s) { let _ = try s.found.pop() }
-    s.recent = 0
-    if s.query.trim().is_empty() { lead_with_recent(mut s) }
-    s.selected = 0
-    s.list = rows(s.found.len(), s.recent, above(in_sight(s), s.recent))
-}
-
-/// Moves the apps opened lately to the front, the last one first. One that is gone is passed over.
-priv fn lead_with_recent(mut s: State) {
-    let order: Vec<u64> = []
-    for path in s.prefs.recent {
-        for i in s.found { if s.apps[i].path == path { order.push(i) } }
-    }
-    s.recent = order.len()
-    for i in s.found { if !order.contains(i) { order.push(i) } }
-    s.found = order
-}
-
-/// Remembers that an app was opened, for the next time Cue is.
-priv fn remember(mut s: State, path: str) needs { std.sys.Fs } {
-    let recent: Vec<str> = [path.clone()]
-    for p in s.prefs.recent { if p != path && recent.len() < RECENT { recent.push(p.clone()) } }
-    s.prefs.recent = recent
-    save(mut s)
-}
-
-/// Moves the selection, and the list with it when it would go out of sight.
-pub fn step(mut s: State, by: i64) {
-    let n = s.found.len()
-    if n == 0 { return }
-    let to = s.selected.to_i64() + by
-    // One step past either end goes round to the other; a longer jump stops there.
-    s.selected = if to < 0 { if by == -1 { n - 1 } else { 0 } } else if to >= n.to_i64() { if by == 1 { 0 } else { n - 1 } } else { to.to_u64() }
-    let top = ui.engine.units(above(s.selected, s.recent))
-    let end = top + ui.engine.units(if headed(s.selected, s.recent) { ROW + HEAD } else { ROW })
-    let view = ui.engine.units(above(in_sight(s), s.recent))
-    if top < s.list.offset() { let _ = s.list.scroll_to(top) }
-    else if end > s.list.offset() + view { let _ = s.list.scroll_to(end - view) }
-}
-
-priv fn offered(s: State) -> bool { !s.apps.is_empty() && s.apps[s.apps.len() - 1].path == UPDATE_ROW }
-
-/// Lists the new version after the apps, so that typing "update" finds it.
-priv fn offer(mut s: State) {
-    let was = offered(s)
-    if was { let _ = try s.apps.pop() }
-    if !s.newest.is_empty() { s.apps.push(cue.apps.App { name: "Update Cue to ${s.newest}", path: UPDATE_ROW }) }
-    // A release that was taken back may still be among the results.
-    else if was { refilter(mut s) }
-}
-
-/// How high the window is: the search is as high as the apps in sight, with room for one line when there are none.
-pub fn height(s: State) -> f32 {
-    if !(s.page is .Search) { return HEIGHT }
-    let list = FRAME + std.num.max<f32>(ROW, above(in_sight(s), s.recent))
-    if s.menu { std.num.max<f32>(list, menu_room(s)) } else { list }
-}
-
-/// Where the window goes. macOS measures from the bottom, so this moves up as the window shrinks and its top stays put.
-pub fn origin(s: State) -> Option<ui.app.Point> {
-    let .Some(at) = s.origin else { return .None }
-    .Some(ui.app.Point { x: at.x, y: at.y + HEIGHT - height(s) })
-}
-
-/// Whether to show that there is a new version that the user hasn't said no to.
-pub fn hinting(s: State) -> bool { !s.newest.is_empty() && (s.newest != s.prefs.skipped || s.work is .Installing) }
-
-/// The selected app's position in `apps`. The update isn't an app, so there is none for it.
-pub fn target(s: State) -> Option<u64> {
-    if s.selected >= s.found.len() { return .None }
-    let i = s.found[s.selected]
-    if s.apps[i].path == UPDATE_ROW { .None } else { .Some(i) }
-}
-
-/// Whether the pointer really moved. A list that changes under a pointer at rest also reports one, and
-/// so does a window that opens there; neither should take the selection from the keyboard.
-priv fn moved(mut s: State, x: f32, y: f32) -> bool {
-    let was = s.pointer
-    s.pointer = .Some(ui.app.Point { x, y })
-    if was is .Some(p) { p.x != x || p.y != y } else { false }
-}
-
 priv fn act(mut s: State, a: Action) needs { Mac, std.sys.Fs } {
     let .Some(i) = target(s) else { return }
     let app = s.apps[i]
@@ -284,79 +157,8 @@ pub fn read_login(mut s: State) needs { Mac } {
     s.login = match Mac.login_status() { 0 => .Off, 1 => .On, 2 => .NeedsApproval, _ => .Unavailable }
 }
 
-/// What to call the shortcut on this keyboard.
-pub fn name_hotkey(mut s: State) needs { Mac } {
-    let out: [u8; 16] = [0; 16]
-    let n = Mac.key_text(s.prefs.hotkey.code, mut out)
-    let typed: Option<str> = try std.text.from_utf8_slice(out[0..n])
-    s.keys = cue.hotkey.pieces(s.prefs.hotkey, typed ?? "")
-}
-
 priv fn save(mut s: State) needs { std.sys.Fs } {
     s.save_problem = if cue.prefs.save(s.home, s.prefs) { "" } else { "Couldn't save your settings. Check that there is space on this disk." }
-}
-
-priv fn stop_recording(mut s: State) needs { Mac } {
-    if s.recording { Mac.record_stop() }
-    s.recording = false
-}
-
-priv fn recorded(mut s: State) needs { Mac, std.sys.Fs } {
-    if !s.recording { return }
-    let h = cue.hotkey.Hotkey { code: Mac.recorded_code(), mods: Mac.recorded_mods() }
-    if !cue.hotkey.usable(h) {
-        s.hotkey_problem = "Hold ⌘, ⌥ or ⌃ with a key."
-        return
-    }
-    stop_recording(mut s)
-    if Mac.key_taken(h.code, h.mods) == 1 {
-        s.hotkey_problem = "macOS already uses that shortcut. Pick another, or turn it off in System Settings › Keyboard › Keyboard Shortcuts."
-        return
-    }
-    s.hotkey_problem = ""
-    s.prefs.hotkey = h
-    name_hotkey(mut s)
-    save(mut s)
-}
-
-priv fn version() -> str needs { Mac } {
-    let out: [u8; 64] = [0; 64]
-    let n = Mac.update_version(mut out)
-    let text: Option<str> = try std.text.from_utf8_slice(out[0..n])
-    text ?? ""
-}
-
-priv fn release_notes() -> Vec<str> needs { Mac } {
-    let out: [u8; 8192] = [0; 8192]
-    let n = Mac.update_notes(mut out)
-    let text: Option<str> = try std.text.from_utf8_slice(out[0..n])
-    cue.release.notes(text ?? "", NOTES)
-}
-
-/// GitHub answered: remembers the version if it is newer.
-priv fn checked(mut s: State) needs { Mac } {
-    let found = version()
-    s.work = .Idle
-    s.update_problem = ""
-    s.newest = if cue.release.newer(found, VERSION) { found } else { "" }
-    s.notes = if s.newest.is_empty() { [] } else { release_notes() }
-    s.up_to_date = s.asked && s.newest.is_empty()
-    s.asked = false
-    offer(mut s)
-}
-
-priv fn update_failed(mut s: State) needs { Mac } {
-    // The daily check fails quietly, such as when the Mac is offline. It will be back.
-    if s.work is .Installing || s.asked {
-        s.update_problem = match Mac.update_problem() {
-            WHY_NETWORK => "Couldn't reach GitHub. Check your connection and try again."
-            WHY_UNTRUSTED => "The download wasn't a genuine copy of Cue, so it wasn't installed."
-            WHY_PLACE => "Move Cue to your Applications folder, open it from there and try again."
-            _ => "Couldn't install the update. You still have $VERSION."
-        }
-    }
-    s.work = .Idle
-    s.asked = false
 }
 
 pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Mac, std.sys.Fs } {
