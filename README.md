@@ -1,7 +1,12 @@
 <p align="center"><img src="docs/icon.png" width="128" alt=""></p>
 <h1 align="center">Cue</h1>
 <p align="center">A small, fast app launcher for macOS, written in <a href="https://blood-lang.org">Blood</a>.</p>
-<p align="center"><a href="https://github.com/mcmantai/cue/actions/workflows/test.yml"><img src="https://github.com/mcmantai/cue/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a></p>
+<p align="center">
+  <a href="https://github.com/mcmantai/cue/actions/workflows/test.yml"><img src="https://github.com/mcmantai/cue/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
+  <a href="https://github.com/mcmantai/cue/releases/latest"><img src="https://img.shields.io/github/v/release/mcmantai/cue" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-15%2B%20%C2%B7%20Apple%20silicon-black?logo=apple" alt="macOS 15 or later, Apple silicon">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/mcmantai/cue" alt="MIT license"></a>
+</p>
 
 <p align="center">
   <picture>
