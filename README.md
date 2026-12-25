@@ -1,6 +1,7 @@
 <p align="center"><img src="docs/icon.png" width="128" alt=""></p>
 <h1 align="center">Cue</h1>
 <p align="center">A small, fast app launcher for macOS, written in <a href="https://blood-lang.org">Blood</a>.</p>
+<p align="center"><a href="https://github.com/mcmantai/cue/actions/workflows/test.yml"><img src="https://github.com/mcmantai/cue/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a></p>
 
 <p align="center">
   <picture>
@@ -49,3 +50,7 @@ Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
 - **Theme:** light, dark, or the same as your Mac.
 - **Open at login:** move Cue to Applications before turning this on.
 - **Check for updates:** Cue looks on GitHub once a day. When there is a new version, a small Q pulses in the corner. Click it to see what's new, then update or say not now. Nothing is installed unless you say yes.
+
+## License
+
+[MIT](LICENSE)
