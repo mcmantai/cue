@@ -94,7 +94,7 @@ pub enum Msg {
     RunAction
     Do(Action)
     Focus(bool)
-    /// Something is waiting in the pipe from `mac/cue.m`.
+    /// Something is waiting in the pipe from `src/macos/cue.m`.
     Native
     OpenSettings
     /// To the search, from another page.

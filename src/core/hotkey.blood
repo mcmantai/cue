@@ -1,7 +1,7 @@
 /// The shortcut that opens Cue: a key on the keyboard and what is held with it.
 namespace cue.hotkey
 
-// Mirrored in mac/cue.m.
+// Mirrored in src/macos/cue.m.
 pub const CMD: u32 = 1
 pub const SHIFT: u32 = 2
 pub const OPT: u32 = 4

@@ -11,7 +11,7 @@ Package {
     ffi: Ffi {
         symbols: ["cue_*"]
         macos: Link {
-            c_sources: ["mac/cue.m", "mac/update.m"]
+            c_sources: ["src/macos/cue.m", "src/macos/update.m"]
             c_flags: ["-fobjc-arc", "-Wall", "-Wextra"]
             frameworks: ["Foundation", "AppKit", "Carbon", "ServiceManagement", "Security"]
         }

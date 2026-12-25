@@ -7,7 +7,7 @@
 #include <unistd.h>
 #include "cue.h"
 
-// Modifier bits, mirrored in hotkey.blood.
+// Modifier bits, mirrored in src/core/hotkey.blood.
 enum { MOD_CMD = 1, MOD_SHIFT = 2, MOD_OPT = 4, MOD_CTRL = 8 };
 
 static int g_pipe[2] = { -1, -1 };

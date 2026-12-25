@@ -9,7 +9,7 @@ static NSString *const DOWNLOADS = @"https://github.com/mcmantai/cue/releases/do
 static NSString *const BUNDLE_ID = @"app.cue.launcher";
 static const NSTimeInterval DAY = 24 * 60 * 60;
 
-// Why the last check or install failed. Mirrored in native.blood.
+// Why the last check or install failed. Mirrored in src/macos/native.blood.
 enum { WHY_NETWORK = 1, WHY_UNTRUSTED = 2, WHY_PLACE = 3, WHY_INSTALL = 4 };
 
 // Main thread only.

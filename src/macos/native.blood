@@ -1,7 +1,7 @@
 /// The macOS side. Main thread only.
 namespace cue
 
-/// What `mac/cue.m` and `mac/update.m` export.
+/// What `src/macos/cue.m` and `src/macos/update.m` export.
 pub extern service Native {
     fn events_fd() -> i32 = "cue_events_fd";
     fn next_event() -> i32 = "cue_next_event";
