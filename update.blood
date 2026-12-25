@@ -1,0 +1,72 @@
+/// Offering a new version: the pulsing Q, and the page that asks.
+namespace cue
+
+/// Notes that fit on the page.
+pub const NOTES: u64 = 7
+/// How long the tail takes to fade and come back.
+priv const PULSE_NS: u64 = 1_800_000_000
+
+/// Cue's Q. Its tail pulses unless it is `still`. Matches app/icon.swift.
+pub fn mark(mut v: ui.View<Msg>, key: str, size: f32, still: bool, l: Look) {
+    v.canvas(key, ui.Size { w: size, h: size }) { mut c, _ =>
+        let pen = ui.canvas.StrokeStyle { width: size * 0.167, ink: l.text }
+        c.ring(ui.canvas.Pt.new(size * 0.47, size * 0.47), size * 0.379, 0.0, ui.motion.TAU, 1.0, pen)
+        let drift: ui.canvas.Drift = if still { .Still } else { .Breathe { period_ns: PULSE_NS, low: 0.35 } }
+        c.line(ui.canvas.Pt.new(size * 0.59, size * 0.59), ui.canvas.Pt.new(size * 0.924, size * 0.924), ui.canvas.StrokeStyle { drift, ink: l.mark, ..pen })
+    }
+    v.decorative()
+}
+
+/// In the launcher's corner while a new version waits for an answer.
+pub fn draw_hint(s: State, mut v: ui.View<Msg>, l: Look) {
+    v.row("update", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, gap: 7.0, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(ui.Style { radius: 6.0, hover_bg: .Some(l.hover) }) }) { mut v =>
+        v.on_click(.OpenUpdate)
+        mark(mut v, "mark", 14.0, s.still, l)
+        word(mut v, "label", if s.work is .Installing { "Updating…" } else { "${s.newest} is ready" }, l.soft, 12.0)
+    }
+}
+
+pub fn draw_update(s: State, mut v: ui.View<Msg>) {
+    let l = look(dark(s))
+    let none = ui.Mods {}
+    let busy = s.work is .Installing
+    v.col("update", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(l.glass) }) }) { mut v =>
+        v.key(.Hotkey { id: HOTKEY }, none, .Toggle)
+        v.key(.Escape, none, if busy { .Back } else { .NotNow })
+        if !busy { v.key(.Enter, none, .Update) }
+        header(mut v, "Update", l)
+        rule(mut v, "rule", l)
+        v.col("body", ui.Box { h: .Fill, pad: ui.Insets.xy(24.0, 16.0) }) { mut v =>
+            v.row("about", ui.Box { h: .Fixed { pt: 60.0 }, gap: 16.0, align: .Center }) { mut v =>
+                mark(mut v, "mark", 40.0, s.still, l)
+                v.col("versions", ui.Box { gap: 3.0 }) { mut v =>
+                    line(mut v, "new", "Cue ${s.newest} is ready", l.text, 18.0, ui.FACE_MEDIUM)
+                    line(mut v, "old", "You have $VERSION", l.soft, 12.0)
+                }
+            }
+            v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 10.0 })
+            for i in 0..s.notes.len() {
+                v.row_ix(i, ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => line(mut v, "note", s.notes[i], l.text, 14.0) }
+            }
+        }
+        rule(mut v, "rule2", l)
+        v.row("foot", ui.Box { h: .Fixed { pt: 48.0 }, gap: 10.0, align: .Center, pad: ui.Insets { left: 24.0, right: 14.0 } }) { mut v =>
+            if busy {
+                line(mut v, "busy", "Downloading and checking. Cue will close and reopen.", l.soft, 12.0)
+            } else {
+                if s.update_problem.is_empty() { line(mut v, "how", "Cue closes and reopens to update.", l.soft, 12.0) } else { para(mut v, "problem", s.update_problem, l.bad) }
+                choice(mut v, "no", "Not now", "esc", l.fill, l.fill_hover, l.text, .NotNow)
+                choice(mut v, "yes", if s.update_problem.is_empty() { "Update" } else { "Try again" }, "↩", l.text, l.text, l.on_text, .Update)
+            }
+        }
+    }
+}
+
+priv fn choice(mut v: ui.View<Msg>, key: str, label: str, cap: str, bg: ui.Color, hover: ui.Color, color: ui.Color, move msg: Msg) {
+    let style = v.style(ui.Style { bg: .Some(bg), hover_bg: .Some(hover), pressed_bg: .Some(hover), radius: 7.0 })
+    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center, justify: .Center, pad: ui.Insets.xy(12.0, 0.0), style }) { mut v =>
+        v.on_click(move msg)
+        word(mut v, "label", label, color, 13.0, ui.FACE_MEDIUM)
+        word(mut v, "cap", cap, color, 12.0)
+    }
+}

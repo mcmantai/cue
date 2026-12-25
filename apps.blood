@@ -1,0 +1,84 @@
+/// The apps on this Mac, and searching them by name.
+namespace cue.apps
+
+@derive(Eq)
+pub struct App {
+    pub name: str
+    pub path: str
+}
+
+/// How many folders deep to look inside an Applications folder, for apps such as Python's.
+priv const DEPTH: u64 = 3
+
+priv fn collect(dir: str, depth: u64, mut out: Vec<App>) needs { std.sys.Fs } {
+    let found: Option<Vec<std.sys.DirEntry>> = try std.sys.Fs.list(dir)
+    // A folder that is missing or can't be read has no apps to offer.
+    let .Some(entries) = found else { return }
+    for e in entries {
+        if e.name.starts_with(".") { continue }
+        let path = "$dir/${e.name}"
+        if e.name.ends_with(".app") {
+            out.push(App { name: e.name[0..e.name.len() - 4].clone(), path })
+        } else if e.kind is .Dir && depth > 1 {
+            collect(path, depth - 1, mut out)
+        }
+    }
+}
+
+/// Every app, by name. An app of the user's own comes before one of the same name in the system.
+pub fn scan(home: str) -> Vec<App> needs { std.sys.Fs } {
+    let out: Vec<App> = []
+    collect("$home/Applications", DEPTH, mut out)
+    collect("/Applications", DEPTH, mut out)
+    collect("/System/Applications", DEPTH, mut out)
+    let finder = "/System/Library/CoreServices/Finder.app"
+    let there: Option<bool> = try std.sys.Fs.exists(finder)
+    if there ?? false { out.push(App { name: "Finder", path: finder }) }
+    out.sort_by { a, b => std.text.cmp(std.text.lower(a.name), std.text.lower(b.name)) }
+    out
+}
+
+/// Where in the name the match is, best first.
+priv const STARTS: i64 = 0
+priv const WORD: i64 = 1
+priv const INSIDE: i64 = 2
+
+@derive(Copy)
+priv struct Hit { index: u64, place: i64, len: u64 }
+
+/// The apps to show for `query`, best first, as positions in `apps`. All of them when it is blank.
+/// A name matches when it holds what was typed, letters together and in order.
+pub fn search(apps: Vec<App>, query: str) -> Vec<u64> {
+    let q = std.text.lower(query.trim())
+    let hits: Vec<Hit> = []
+    for i in 0..apps.len() {
+        if place(q, apps[i].name) is .Some(p) { hits.push(Hit { index: i, place: p, len: apps[i].name.len() }) }
+    }
+    if !q.is_empty() { hits.sort_by { a, b => rank(a, b) } }
+    let out: Vec<u64> = []
+    for h in hits { out.push(h.index) }
+    out
+}
+
+priv fn place(q: str, name: str) -> Option<i64> {
+    let low = std.text.lower(name)
+    if low.starts_with(q) { return .Some(STARTS) }
+    if !low.contains(q) { return .None }
+    let b: [u8] = name
+    // A capital starts a word too, as in FaceTime.
+    for i in 1..name.len() {
+        let begins = (letter(b[i]) && !letter(b[i - 1])) || (upper(b[i]) && !upper(b[i - 1]))
+        if begins && std.text.lower(name[i..name.len()]).starts_with(q) { return .Some(WORD) }
+    }
+    .Some(INSIDE)
+}
+
+priv fn upper(c: u8) -> bool { c >= 65 && c <= 90 }
+priv fn letter(c: u8) -> bool { upper(c) || (c >= 97 && c <= 122) || c >= 128 }
+
+/// Better places first, then shorter names, then the order given.
+priv fn rank(a: Hit, b: Hit) -> Ordering {
+    if a.place != b.place { return if a.place < b.place { .Less } else { .Greater } }
+    if a.len != b.len { return if a.len < b.len { .Less } else { .Greater } }
+    if a.index < b.index { .Less } else if a.index > b.index { .Greater } else { .Equal }
+}

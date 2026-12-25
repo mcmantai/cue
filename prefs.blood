@@ -1,0 +1,40 @@
+/// What the user has chosen, in one file. Launch at login isn't here: macOS keeps that itself.
+namespace cue.prefs
+
+@derive(Copy, Eq, std.Json)
+pub enum Theme { System, Light, Dark }
+
+@derive(Eq, std.Json)
+pub struct Prefs {
+    pub hotkey: cue.hotkey.Hotkey = cue.hotkey.Hotkey {}
+    pub theme: Theme = .System
+    /// Whether to look for new versions of Cue once a day.
+    pub updates: bool = true
+    /// The version the user said "Not now" to.
+    pub skipped: str = ""
+    /// Where the apps last opened with Cue are, the last one first.
+    pub recent: Vec<str> = []
+}
+
+// Named after the bundle, since another program on the Mac may well be called Cue.
+priv fn folder(home: str) -> str { "$home/Library/Application Support/app.cue.launcher" }
+
+/// What was saved, or the defaults. A file that can't be read is set aside, not overwritten.
+pub fn load(home: str) -> Prefs needs { std.sys.Fs } {
+    let path = "${folder(home)}/settings.json"
+    let bytes: Option<Vec<u8>> = try std.sys.Fs.read(path)
+    let .Some(bytes) = bytes else { return Prefs {} }
+    let text: Option<str> = try std.text.from_utf8(bytes.clone())
+    if text is .Some(text) {
+        let read: Option<Prefs> = try std.json.decode<Prefs>(text)
+        if read is .Some(p) && cue.hotkey.usable(p.hotkey) { return p }
+    }
+    let _ = try std.sys.Fs.write_atomic("${folder(home)}/settings.unreadable.json", bytes)
+    Prefs {}
+}
+
+/// False when it couldn't be written.
+pub fn save(home: str, p: Prefs) -> bool needs { std.sys.Fs } {
+    let _ = try std.sys.Fs.make_dir_all(folder(home))
+    (try std.sys.Fs.write_atomic("${folder(home)}/settings.json", std.json.encode(p))).is_ok()
+}

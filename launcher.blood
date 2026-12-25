@@ -1,0 +1,105 @@
+/// The window: a search field over the apps that match, or another page.
+namespace cue
+
+pub const HOTKEY: u32 = 1
+
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    match s.page {
+        .Search => draw_launcher(s, mut v)
+        .Settings => draw_settings(s, mut v)
+        .Update => draw_update(s, mut v)
+    }
+}
+
+priv fn draw_launcher(s: State, mut v: ui.View<Msg>) {
+    let l = accented(look(dark(s)), dark(s), s.accent)
+    let none = ui.Mods {}
+    let page = in_sight(s).to_i64()
+    v.stack("launcher", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(l.glass) }) }) { mut v =>
+        v.key(.Hotkey { id: HOTKEY }, none, .Toggle)
+        v.key(.Escape, none, .Hide)
+        v.key(.Char { ch: ',' }, ui.Mods { cmd: true }, .OpenSettings)
+        v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Actions)
+        v.key(.Char { ch: 'c' }, ui.Mods { cmd: true, shift: true }, .Do(.CopyPath))
+        v.col("page", ui.Box { h: .Fill }) { mut v =>
+            v.row("top", ui.Box { h: .Fixed { pt: TOP }, gap: 12.0, align: .Center, pad: ui.Insets { left: 20.0, right: 20.0, top: 6.0 } }) { mut v =>
+                // As wide as an app's icon, so that the search lines up with the names below it.
+                v.row("q", ui.Box { w: .Fixed { pt: 28.0 }, h: .Hug, align: .Center, justify: .Center }) { mut v => mark(mut v, "mark", 24.0, true, l) }
+                let clear = Option<ui.Color>.Some(ui.Color.clear())
+                let style = v.style(ui.Style { bg: clear, hover_bg: clear, pressed_bg: clear, color: .Some(if s.query.is_empty() { l.soft } else { l.text }), caret_ink: .Some(l.mark), pad: ui.Insets.xy(0.0, 4.0) })
+                v.field("search", "Search apps", s.query, ui.FieldSpec { h: .Fixed { pt: 42.0 }, font: .Some(ui.Font.sized(26.0, ui.FACE_SEMIBOLD)), style }, { move text => .Typed(text) })
+                v.on_key(.Down, none, .Step(1))
+                v.on_key(.Up, none, .Step(-1))
+                v.on_key(.PageDown, none, .Step(page))
+                v.on_key(.PageUp, none, .Step(-page))
+                v.on_key(.Enter, none, .LaunchSelected)
+                v.on_key(.Enter, ui.Mods { cmd: true }, .Do(.Reveal))
+            }
+            rule(mut v, "rule", l)
+            if s.found.is_empty() {
+                v.col("empty", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                    word(mut v, "none", if s.apps.is_empty() { "No apps found" } else { "No apps match “${s.query.trim()}”" }, l.soft, 14.0)
+                }
+            } else {
+                results(s, mut v, l)
+            }
+            v.row("foot", ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: if hinting(s) { 14.0 } else { 20.0 }, right: 12.0 } }) { mut v =>
+                if hinting(s) { draw_hint(s, mut v, l) }
+                line(mut v, "note", s.launch_problem, l.bad, 12.0)
+                if target(s) is .Some(_) {
+                    v.row("actions", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(ui.Style { radius: 6.0, hover_bg: .Some(l.hover) }) }) { mut v =>
+                        v.on_click(.Actions)
+                        word(mut v, "label", "Actions", l.soft, 12.0)
+                        caps(mut v, "keys", ["⌘", "K"], l)
+                    }
+                }
+                v.row("settings", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(ui.Style { radius: 6.0, hover_bg: .Some(l.hover) }) }) { mut v =>
+                    v.on_click(.OpenSettings)
+                    word(mut v, "label", "Settings", l.soft, 12.0)
+                    caps(mut v, "keys", ["⌘", ","], l)
+                }
+            }
+        }
+        if s.menu { draw_menu(s, mut v, l) }
+    }
+}
+
+priv fn results(s: State, mut v: ui.View<Msg>, l: Look) {
+    v.col("results", ui.Box { h: .Fill, pad: ui.Insets.xy(8.0, 8.0) }) { mut v =>
+        let at = s.list.shown()
+        v.list("list", ui.Box { h: .Fill }, at) { mut v =>
+            for i in at.first..at.end {
+                if headed(i, s.recent) {
+                    v.col_ix(i, ui.Box { h: .Fixed { pt: ROW + HEAD } }) { mut v =>
+                        v.row("head", ui.Box { h: .Fixed { pt: HEAD }, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v => line(mut v, "part", if i == 0 { "Recent" } else { "All apps" }, l.soft, 12.0) }
+                        result(s, mut v, i, l)
+                    }
+                } else { result(s, mut v, i, l) }
+            }
+        }
+    }
+    v.on_input { move e => if e.kind is .Wheel { dy, .. } { ui.Reply<Msg>.Send(.Scroll(dy)) } else { .Pass } }
+}
+
+priv fn result(s: State, mut v: ui.View<Msg>, i: u64, l: Look) {
+    let app = s.apps[s.found[i]]
+    let on = i == s.selected
+    let style = v.style(ui.Style { radius: 12.0, bg: if on { .Some(l.selected) } else { .None } })
+    v.row_ix(i, ui.Box { h: .Fixed { pt: ROW }, gap: 9.0, align: .Center, pad: ui.Insets { left: 9.0, right: 11.0 }, style }) { mut v =>
+        v.on_click(.Launch(i))
+        // The selected app's icon springs up a little, in room that is always there.
+        let size = 28.0 + 5.0 * v.spring("grow", if on { 1.0 } else { 0.0 }, ui.motion.POP)
+        v.row("place", ui.Box { w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center }) { mut v =>
+            if app.path == UPDATE_ROW { v.system_symbol("icon", "arrow.down.circle", 28.0, 20.0, 1, .Color { color: l.text }) }
+            else { v.icon("icon", app.path, ui.Size { w: size, h: size }, ui.IconSpec { kind: .File, tint: .Native {} }) }
+        }
+        line(mut v, "name", app.name, l.text, 16.0, if on { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM })
+        if on {
+            v.row("enter", ui.Box { w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center, style: v.style(ui.Style { bg: .Some(l.key), radius: 8.0 }) }) { mut v =>
+                word(mut v, "key", "↩", l.on_key, 13.0, ui.FACE_SEMIBOLD)
+            }
+        }
+    }
+    if on { v.describe(ui.SELECTED, "") }
+    v.on_input { move e => if e.kind is .Move { ui.Reply<Msg>.Send(.Point(i, e.rect.x + e.x, e.rect.y + e.y)) } else { .Pass } }
+}

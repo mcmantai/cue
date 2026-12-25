@@ -1,0 +1,102 @@
+# Push a tag such as v0.0.0 to draft a release of that version, signed and notarized by Apple.
+# Nobody else can see the draft until you publish it on GitHub.
+# The version is in package.blood, settings.blood and app/Info.plist, and the tag has to match all three.
+#
+# Needs these Actions secrets:
+#   MACOS_CERTIFICATE           a Developer ID Application certificate with its key, as a base64 encoded .p12
+#   MACOS_CERTIFICATE_PASSWORD  the password chosen when exporting it
+#   APPLE_ID                    the Apple Account's email address
+#   APPLE_TEAM_ID               the developer team's ID
+#   APPLE_APP_PASSWORD          an app-specific password from account.apple.com
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag matches the version everywhere
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          grep -qF "version: \"$V\"" package.blood
+          grep -qF "VERSION: str = \"$V\"" settings.blood
+          test "$(plutil -extract CFBundleShortVersionString raw app/Info.plist)" = "$V"
+
+      - name: Check the secrets are set
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          for S in CERTIFICATE CERTIFICATE_PASSWORD APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD; do
+            if [ -z "${!S}" ]; then echo "::error::Missing secret for $S"; MISSING=1; fi
+          done
+          test -z "${MISSING:-}"
+
+      - run: .github/install-blood.sh
+      - run: blood pkg fetch && git diff --exit-code package.lock
+      - run: blood check
+      - run: blood test
+
+      - name: Import the signing certificate
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/sign.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Developer ID Application/ { print $2; exit }')
+          if [ -z "$IDENTITY" ]; then echo "::error::MACOS_CERTIFICATE holds no Developer ID Application certificate"; exit 1; fi
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - run: ./build.sh
+
+      - name: Notarize
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          LOGIN=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+          ditto -c -k --keepParent build/Cue.app "$RUNNER_TEMP/upload.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/upload.zip" "${LOGIN[@]}" --wait --timeout 30m --output-format json | tee "$RUNNER_TEMP/result.json"
+          if [ "$(plutil -extract status raw "$RUNNER_TEMP/result.json")" != Accepted ]; then
+            xcrun notarytool log "$(plutil -extract id raw "$RUNNER_TEMP/result.json")" "${LOGIN[@]}"
+            exit 1
+          fi
+          xcrun stapler staple build/Cue.app
+          spctl --assess --type execute --verbose build/Cue.app
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build
+          ditto -c -k --keepParent Cue.app Cue.zip
+          shasum -a 256 Cue.zip > Cue.zip.sha256
+          gh release create "$GITHUB_REF_NAME" --draft Cue.zip Cue.zip.sha256 --repo "$GITHUB_REPOSITORY" --title "Cue ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+
+      - name: Remove the certificate
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/sign.keychain-db" || true

@@ -1,0 +1,95 @@
+/// The settings, shown in the launcher in place of the search.
+namespace cue
+
+pub const VERSION: str = "0.0.0"
+
+/// A setting: its name, what it does or what went wrong, and its control on the right.
+priv fn setting(mut v: ui.View<Msg>, key: str, name: str, note: str, problem: str, l: Look, control: |mut ui.View<Msg>| -> ()) {
+    v.row(key, ui.Box { gap: 20.0, align: .Center, pad: ui.Insets.xy(0.0, 14.0) }) { mut v =>
+        v.col("about", ui.Box { gap: 3.0 }) { mut v =>
+            line(mut v, "name", name, l.text, 14.0, ui.FACE_MEDIUM)
+            if problem.is_empty() { para(mut v, "note", note, l.soft) } else { para(mut v, "problem", problem, l.bad) }
+        }
+        control(mut v)
+    }
+}
+
+pub fn draw_settings(s: State, mut v: ui.View<Msg>) {
+    let l = look(dark(s))
+    let none = ui.Mods {}
+    v.col("settings", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(l.glass) }) }) { mut v =>
+        v.key(.Hotkey { id: HOTKEY }, none, .Toggle)
+        v.key(.Escape, none, .Back)
+        v.key(.Char { ch: ',' }, ui.Mods { cmd: true }, .Back)
+        header(mut v, "Settings", l)
+        rule(mut v, "rule", l)
+        v.col("body", ui.Box { h: .Fill, pad: ui.Insets.xy(24.0, 10.0) }) { mut v => choices(s, mut v, l) }
+        rule(mut v, "rule2", l)
+        v.row("foot", ui.Box { h: .Fixed { pt: 36.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: 24.0, right: 12.0 } }) { mut v =>
+            if s.save_problem.is_empty() { line(mut v, "version", "Cue $VERSION", l.soft, 12.0) } else { line(mut v, "unsaved", s.save_problem, l.bad, 12.0) }
+            v.row("quit", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, pad: ui.Insets.xy(8.0, 0.0), style: v.style(ui.Style { radius: 6.0, hover_bg: .Some(l.hover) }) }) { mut v =>
+                v.on_click(.Quit)
+                word(mut v, "label", "Quit Cue", l.soft, 12.0, ui.FACE_MEDIUM)
+            }
+        }
+    }
+}
+
+priv fn choices(s: State, mut v: ui.View<Msg>, l: Look) {
+    setting(mut v, "hotkey", "Shortcut", if s.recording { "Press the new shortcut, or Esc to keep the old one." } else { "Opens and closes Cue from any app." }, s.hotkey_problem, l) { mut v => recorder(s, mut v, l) }
+    rule(mut v, "r1", l)
+    setting(mut v, "theme", "Theme", "System matches your Mac.", "", l) { mut v => themes(s, mut v, l) }
+    rule(mut v, "r2", l)
+    let (note, problem) = match s.login {
+        .NeedsApproval => ("", "Allow Cue under Login Items in System Settings to finish turning this on.")
+        .Unavailable => ("Only available when Cue runs as an app.", "")
+        _ => ("Starts in the background when you log in.", s.login_problem.clone())
+    }
+    setting(mut v, "login", "Open at login", note, problem, l) { mut v =>
+        if s.login is .NeedsApproval { button(mut v, "allow", "Open Login Items", l, .LoginSettings) }
+        toggle(mut v, "switch", "Open at login", s.login is .On | .NeedsApproval, s.login is .Unavailable, l, .Login)
+    }
+    rule(mut v, "r3", l)
+    let note = if !s.updatable { "This copy was built on this Mac, so it can't update itself." }
+        else if s.work is .Checking { "Checking…" }
+        else if s.up_to_date { "Cue is up to date." }
+        else { "Looks on GitHub once a day, and asks before updating." }
+    setting(mut v, "updates", "Check for updates", note, s.update_problem, l) { mut v =>
+        if !s.newest.is_empty() { button(mut v, "new", "Update to ${s.newest}", l, .OpenUpdate) }
+        else if s.updatable && !(s.work is .Checking) { button(mut v, "check", "Check now", l, .CheckNow) }
+        if s.updatable { toggle(mut v, "switch", "Check for updates", s.prefs.updates, false, l, .WatchUpdates) } else { word(mut v, "unavailable", "Not available", l.soft, 13.0) }
+    }
+}
+
+priv fn recorder(s: State, mut v: ui.View<Msg>, l: Look) {
+    let style = v.style(ui.Style { hover_bg: .Some(l.hover), radius: 8.0, border_w: 1.0, border: .Some(if s.recording { l.text } else { l.line }) })
+    v.row("record", ui.Box { w: .Fixed { pt: 168.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center, style }) { mut v =>
+        v.on_click(.Record)
+        if s.recording { word(mut v, "wait", "Press keys…", l.text, 13.0, ui.FACE_MEDIUM) } else { caps(mut v, "keys", s.keys, l) }
+    }
+}
+
+priv fn themes(s: State, mut v: ui.View<Msg>, l: Look) {
+    let all: [(str, cue.prefs.Theme); 3] = [("System", .System), ("Light", .Light), ("Dark", .Dark)]
+    v.row("themes", ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, pad: ui.Insets.all(3.0), style: v.style(ui.Style { bg: .Some(l.fill), radius: 8.0 }) }) { mut v =>
+        for i in 0..3u64 {
+            let on = s.prefs.theme == all[i].1
+            let style = v.style(ui.Style { radius: 6.0, bg: if on { .Some(l.raised) } else { .None }, hover_bg: .Some(if on { l.raised } else { l.hover }) })
+            v.row_ix(i, ui.Box { w: .Fixed { pt: 66.0 }, h: .Fixed { pt: 26.0 }, align: .Center, justify: .Center, style }) { mut v =>
+                v.on_click(.Theme(all[i].1))
+                word(mut v, "label", all[i].0, if on { l.text } else { l.soft }, 13.0, ui.FACE_MEDIUM)
+            }
+            if on { v.describe(ui.SELECTED, "") }
+        }
+    }
+}
+
+priv fn toggle(mut v: ui.View<Msg>, key: str, label: str, on: bool, off_limits: bool, l: Look, move msg: Msg) {
+    let style = v.style(ui.Style { bg: .Some(if on { l.text } else { l.fill_hover }), corners: .Capsule, opacity: if off_limits { 0.4 } else { 1.0 } })
+    v.row(key, ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 24.0 }, align: .Center, pad: ui.Insets { left: if on { 19.0 } else { 3.0 } }, style }) { mut v =>
+        if !off_limits { v.on_click(move msg) }
+        v.describe_switch(on)
+        let knob = if on { l.on_text } else { ui.Color.from_rgb(0xffffff, 1.0) }
+        v.rect(label, ui.Box { w: .Fixed { pt: 18.0 }, h: .Fixed { pt: 18.0 }, style: v.style(ui.Style { bg: .Some(knob), corners: .Circle }) })
+    }
+}

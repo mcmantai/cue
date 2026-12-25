@@ -1,0 +1,78 @@
+/// What else can be done with the selected app: a menu over the launcher, opened with ⌘K.
+namespace cue
+
+@derive(Copy, Eq)
+pub enum Action { Open, Reveal, CopyPath, Quit }
+
+priv const MENU_W: f32 = 264.0
+priv const ITEM: f32 = 32.0
+priv const TITLE: f32 = 26.0
+priv const PAD: f32 = 6.0
+/// The line above Quit, with the space around it.
+priv const GAP: f32 = 13.0
+/// From the bottom of the window to the menu, clear of the footer.
+priv const RISE: f32 = 45.0
+
+/// What the menu offers, in order. Quit is only there while the app is running.
+pub fn actions(s: State) -> Vec<Action> {
+    let out: Vec<Action> = [.Open, .Reveal, .CopyPath]
+    if s.running { out.push(.Quit) }
+    out
+}
+
+/// How high the window has to be for the menu to fit under the search field.
+pub fn menu_room(s: State) -> f32 {
+    let menu = PAD * 2.0 + TITLE + ITEM * actions(s).len().to_f32() + if s.running { GAP } else { 0.0 }
+    TOP + 1.0 + 8.0 + menu + RISE
+}
+
+priv fn title(a: Action, app: str) -> str {
+    match a { .Open => "Open", .Reveal => "Show in Finder", .CopyPath => "Copy path", .Quit => "Quit $app" }
+}
+
+priv fn keys(a: Action) -> Vec<str> {
+    match a { .Open => ["↩"], .Reveal => ["⌘", "↩"], .CopyPath => ["⇧", "⌘", "C"], .Quit => [] }
+}
+
+pub fn draw_menu(s: State, mut v: ui.View<Msg>, l: Look) {
+    let .Some(i) = target(s) else { return }
+    let name = s.apps[i].name
+    let none = ui.Mods {}
+    // Covers the launcher, so that keys and clicks meant for the menu don't reach what is behind it.
+    v.stack("menu", ui.Box { h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.clear()) }) }) { mut v =>
+        v.key(.Hotkey { id: HOTKEY }, none, .Toggle)
+        v.key(.Escape, none, .Actions)
+        v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Actions)
+        v.key(.Down, none, .StepAction(1))
+        v.key(.Up, none, .StepAction(-1))
+        v.key(.Enter, none, .RunAction)
+        v.key(.Enter, ui.Mods { cmd: true }, .Do(.Reveal))
+        v.key(.Char { ch: 'c' }, ui.Mods { cmd: true, shift: true }, .Do(.CopyPath))
+        v.rect("behind", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }) })
+        v.on_click(.Actions)
+        v.decorative()
+        v.col("place", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { right: 12.0, bottom: RISE } }) { mut v =>
+            let style = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(l.panel), radius: 12.0, border_w: 1.0, border: .Some(l.edge), shadow_blur: 18.0, shadow_dy: 6.0, shadow_alpha: 0.28 })
+            v.col("panel", ui.Box { w: .Fixed { pt: MENU_W }, h: .Hug, pad: ui.Insets.all(PAD), style }) { mut v =>
+                v.row("title", ui.Box { h: .Fixed { pt: TITLE }, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v => line(mut v, "app", name, l.soft, 12.0) }
+                let all = actions(s)
+                for n in 0..all.len() {
+                    if all[n] is .Quit { v.col("gap", ui.Box { h: .Fixed { pt: GAP }, justify: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v => rule(mut v, "rule", l) } }
+                    item(s, mut v, n, all[n], name, l)
+                }
+            }
+        }
+    }
+}
+
+priv fn item(s: State, mut v: ui.View<Msg>, n: u64, a: Action, app: str, l: Look) {
+    let on = n == s.action
+    let style = v.style(ui.Style { radius: 7.0, bg: if on { .Some(l.selected) } else { .None } })
+    v.row_ix(n, ui.Box { h: .Fixed { pt: ITEM }, gap: 8.0, align: .Center, pad: ui.Insets { left: 10.0, right: 6.0 }, style }) { mut v =>
+        v.on_click(.Do(a))
+        line(mut v, "name", title(a, app), l.text, 13.0, ui.FACE_MEDIUM)
+        caps(mut v, "keys", keys(a), l)
+    }
+    if on { v.describe(ui.SELECTED, "") }
+    v.on_input { move e => if e.kind is .Move { ui.Reply<Msg>.Send(.PointAction(n, e.rect.x + e.x, e.rect.y + e.y)) } else { .Pass } }
+}
