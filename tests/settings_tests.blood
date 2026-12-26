@@ -76,3 +76,14 @@ test "settings saved before there were updates still load" {
         assert p.updates && p.skipped == ""
     }
 }
+
+test "Cue Dev keeps its own settings and shortcut" {
+    provide { std.sys.MemFs } {
+        assert cue.hotkey.pieces(cue.prefs.load("/me", true).hotkey, "") == ["⌃", "⌥", "Space"]
+        assert cue.prefs.save("/me", cue.prefs.Prefs { theme: .Dark }, true)
+        assert cue.prefs.load("/me", true).theme == .Dark
+        assert cue.prefs.load("/me") == cue.prefs.Prefs {}
+        assert cue.prefs.save("/me", cue.prefs.Prefs { theme: .Light })
+        assert cue.prefs.load("/me", true).theme == .Dark
+    }
+}

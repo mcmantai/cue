@@ -6,6 +6,7 @@ layer FakeMac: Mac {
     fn events_fd() -> i32 { -1 }
     fn next_event() -> i32 { 0 }
     fn prepare() {}
+    fn dev() -> i32 { 0 }
     fn at_login() -> i32 { 0 }
     fn listen() {}
     fn system_dark() -> i32 { 1 }

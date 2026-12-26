@@ -17,6 +17,7 @@ priv fn setting(mut v: ui.View<Msg>, key: str, name: str, note: str, problem: st
 pub fn draw_settings(s: State, mut v: ui.View<Msg>) {
     let l = look(dark(s), s.opaque)
     let none = ui.Mods {}
+    let name = if s.dev { "Cue Dev" } else { "Cue" }
     v.col("settings", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(l.glass) }) }) { mut v =>
         v.key(.Hotkey { id: HOTKEY }, none, .Toggle)
         v.key(.Escape, none, .Back)
@@ -26,10 +27,10 @@ pub fn draw_settings(s: State, mut v: ui.View<Msg>) {
         v.col("body", ui.Box { h: .Fill, pad: ui.Insets.xy(24.0, 10.0) }) { mut v => choices(s, mut v, l) }
         rule(mut v, "rule2", l)
         v.row("foot", ui.Box { h: .Fixed { pt: 36.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: 24.0, right: 12.0 } }) { mut v =>
-            if s.save_problem.is_empty() { line(mut v, "version", "Cue $VERSION", l.soft, 12.0) } else { line(mut v, "unsaved", s.save_problem, l.bad, 12.0) }
+            if s.save_problem.is_empty() { line(mut v, "version", "$name $VERSION", l.soft, 12.0) } else { line(mut v, "unsaved", s.save_problem, l.bad, 12.0) }
             v.row("quit", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, pad: ui.Insets.xy(8.0, 0.0), style: v.style(ui.Style { radius: 6.0, hover_bg: .Some(l.hover) }) }) { mut v =>
                 v.on_click(.Quit)
-                word(mut v, "label", "Quit Cue", l.soft, 12.0, ui.FACE_MEDIUM)
+                word(mut v, "label", "Quit $name", l.soft, 12.0, ui.FACE_MEDIUM)
             }
         }
     }

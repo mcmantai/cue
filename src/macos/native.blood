@@ -6,6 +6,7 @@ pub extern service Native {
     fn events_fd() -> i32 = "cue_events_fd";
     fn next_event() -> i32 = "cue_next_event";
     fn prepare() = "cue_prepare";
+    fn dev() -> i32 = "cue_dev";
     fn at_login() -> i32 = "cue_at_login";
     fn listen() = "cue_listen";
     fn system_dark() -> i32 = "cue_system_dark";
@@ -43,6 +44,7 @@ pub service Mac {
     fn events_fd() -> i32
     fn next_event() -> i32
     fn prepare()
+    fn dev() -> i32
     fn at_login() -> i32
     fn listen()
     fn system_dark() -> i32
@@ -79,6 +81,7 @@ pub layer Mac.Live: Mac needs { Native } {
     fn events_fd() -> i32 { Native.events_fd() }
     fn next_event() -> i32 { Native.next_event() }
     fn prepare() { Native.prepare() }
+    fn dev() -> i32 { Native.dev() }
     fn at_login() -> i32 { Native.at_login() }
     fn listen() { Native.listen() }
     fn system_dark() -> i32 { Native.system_dark() }

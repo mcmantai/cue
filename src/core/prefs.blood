@@ -17,24 +17,30 @@ pub struct Prefs {
 }
 
 // Named after the bundle, since another program on the Mac may well be called Cue.
-priv fn folder(home: str) -> str { "$home/Library/Application Support/app.cue.launcher" }
+// Cue Dev has a folder of its own, so that trying things out leaves the user's settings alone.
+priv fn folder(home: str, dev: bool) -> str { "$home/Library/Application Support/app.cue.launcher${if dev { ".dev" } else { "" }}" }
+
+/// What Cue starts with. Cue Dev has another shortcut, so that both can run at once.
+pub fn defaults(dev: bool) -> Prefs {
+    if dev { Prefs { hotkey: cue.hotkey.Hotkey { mods: cue.hotkey.CTRL | cue.hotkey.OPT } } } else { Prefs {} }
+}
 
 /// What was saved, or the defaults. A file that can't be read is set aside, not overwritten.
-pub fn load(home: str) -> Prefs needs { std.sys.Fs } {
-    let path = "${folder(home)}/settings.json"
+pub fn load(home: str, dev: bool = false) -> Prefs needs { std.sys.Fs } {
+    let path = "${folder(home, dev)}/settings.json"
     let bytes: Option<Vec<u8>> = try std.sys.Fs.read(path)
-    let .Some(bytes) = bytes else { return Prefs {} }
+    let .Some(bytes) = bytes else { return defaults(dev) }
     let text: Option<str> = try std.text.from_utf8(bytes.clone())
     if text is .Some(text) {
         let read: Option<Prefs> = try std.json.decode<Prefs>(text)
         if read is .Some(p) && cue.hotkey.usable(p.hotkey) { return p }
     }
-    let _ = try std.sys.Fs.write_atomic("${folder(home)}/settings.unreadable.json", bytes)
-    Prefs {}
+    let _ = try std.sys.Fs.write_atomic("${folder(home, dev)}/settings.unreadable.json", bytes)
+    defaults(dev)
 }
 
 /// False when it couldn't be written.
-pub fn save(home: str, p: Prefs) -> bool needs { std.sys.Fs } {
-    let _ = try std.sys.Fs.make_dir_all(folder(home))
-    (try std.sys.Fs.write_atomic("${folder(home)}/settings.json", std.json.encode(p))).is_ok()
+pub fn save(home: str, p: Prefs, dev: bool = false) -> bool needs { std.sys.Fs } {
+    let _ = try std.sys.Fs.make_dir_all(folder(home, dev))
+    (try std.sys.Fs.write_atomic("${folder(home, dev)}/settings.json", std.json.encode(p))).is_ok()
 }

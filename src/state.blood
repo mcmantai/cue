@@ -10,6 +10,8 @@ pub enum Login { Off, On, NeedsApproval, Unavailable }
 
 pub struct State {
     pub home: str
+    /// Whether this is Cue Dev, the copy to try changes in.
+    pub dev: bool = false
     pub prefs: cue.prefs.Prefs = cue.prefs.Prefs {}
     pub apps: Vec<cue.apps.App> = []
     /// Positions in `apps`, best match first.
@@ -169,7 +171,7 @@ pub fn read_login(mut s: State) needs { Mac } {
 }
 
 priv fn save(mut s: State) needs { std.sys.Fs } {
-    s.save_problem = if cue.prefs.save(s.home, s.prefs) { "" } else { "Couldn't save your settings. Check that there is space on this disk." }
+    s.save_problem = if cue.prefs.save(s.home, s.prefs, s.dev) { "" } else { "Couldn't save your settings. Check that there is space on this disk." }
 }
 
 pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Mac, std.sys.Fs } {
