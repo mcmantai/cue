@@ -87,9 +87,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd build
-          ditto -c -k --keepParent Cue.app Cue.zip
-          shasum -a 256 Cue.zip > Cue.zip.sha256
-          gh release create "$GITHUB_REF_NAME" --draft Cue.zip Cue.zip.sha256 --repo "$GITHUB_REPOSITORY" --title "Cue ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+          # Not Cue.zip: that is what 0.0.7 and before install, also on a macOS that is too old for this Cue.
+          # Sources/CueApp/Updater.swift looks for this name.
+          ditto -c -k --keepParent Cue.app Cue-macOS26.zip
+          shasum -a 256 Cue-macOS26.zip > Cue-macOS26.zip.sha256
+          gh release create "$GITHUB_REF_NAME" --draft Cue-macOS26.zip Cue-macOS26.zip.sha256 --repo "$GITHUB_REPOSITORY" --title "Cue ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
 
       - name: Remove the certificate
         if: always()

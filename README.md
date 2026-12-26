@@ -22,7 +22,7 @@ Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere, type part of an app's name, and 
 
 Cue needs macOS 26 or later on a Mac with Apple silicon.
 
-Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), unzip it, and move `Cue.app` to Applications.
+Download `Cue-macOS26.zip` from [Releases](https://github.com/mcmantai/cue/releases), unzip it, and move `Cue.app` to Applications.
 
 ## Use
 

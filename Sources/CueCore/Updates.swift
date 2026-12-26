@@ -41,6 +41,7 @@ extension Launcher {
             updateProblem = switch why {
             case .network: "Couldn't reach GitHub. Check your connection and try again."
             case .untrusted: "The download wasn't a genuine copy of Cue, so it wasn't installed."
+            case .system: "Cue \(newest) needs a newer macOS. You still have \(version)."
             case .place: "Move Cue to your Applications folder, open it from there and try again."
             case .install: "Couldn't install the update. You still have \(version)."
             }

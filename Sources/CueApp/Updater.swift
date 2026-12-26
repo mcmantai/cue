@@ -7,6 +7,8 @@ import Security
 final class Updater {
     private static let releases = "https://api.github.com/repos/mcmantai/cue/releases/"
     private static let downloads = "https://github.com/mcmantai/cue/releases/download/"
+    /// What the release workflow calls the download. Versions before 0.0.8 look for Cue.zip.
+    private static let file = "Cue-macOS26.zip"
     private static let day: TimeInterval = 24 * 60 * 60
 
     private let send: (Message) -> Void
@@ -65,7 +67,7 @@ final class Updater {
             // Made here, not taken from the answer, so it can only ever be one of Cue's own releases.
             guard let release, release.tag_name.hasPrefix("v"),
                   let name = release.tag_name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-                  let url = URL(string: "\(Self.downloads)\(name)/Cue.zip") else { send(.updateFailed(.network)); return }
+                  let url = URL(string: "\(Self.downloads)\(name)/\(Self.file)") else { send(.updateFailed(.network)); return }
             version = String(release.tag_name.dropFirst())
             self.url = url
             checked = .now
@@ -133,6 +135,7 @@ final class Updater {
         guard run("/usr/bin/ditto", ["-x", "-k", zip.path, work.path]) else { throw .untrusted }
         let fresh = work.appending(path: "Cue.app")
         guard trusted(fresh, team, version) else { throw .untrusted }
+        guard runs(fresh) else { throw .system }
         do { _ = try FileManager.default.replaceItemAt(here, withItemAt: fresh) } catch {
             NSLog("Cue: update not installed: %@", "\(error)")
             throw .install
@@ -156,6 +159,13 @@ final class Updater {
         guard status == errSecSuccess, code != nil, must != nil else { NSLog("Cue: update refused: %d", status); return false }
         let info = NSDictionary(contentsOf: app.appending(path: "Contents/Info.plist"))
         return info?["CFBundleShortVersionString"] as? String == version
+    }
+
+    /// Whether this macOS is new enough for `app`.
+    private nonisolated static func runs(_ app: URL) -> Bool {
+        let info = NSDictionary(contentsOf: app.appending(path: "Contents/Info.plist")), os = ProcessInfo.processInfo.operatingSystemVersion
+        guard let least = info?["LSMinimumSystemVersion"] as? String else { return true }
+        return !CueCore.Release.newer(least, than: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)")
     }
 
     private nonisolated static func run(_ tool: String, _ arguments: [String]) -> Bool {

@@ -16,7 +16,7 @@ public protocol Files {
 public enum Login: Sendable { case off, on, needsApproval, unavailable }
 
 /// Why an update failed.
-public enum Why: Error, Sendable { case network, untrusted, place, install }
+public enum Why: Error, Sendable { case network, untrusted, system, place, install }
 
 /// What Cue asks of macOS. Tests stand in for it. What takes time answers with a message.
 @MainActor public protocol Mac: AnyObject {

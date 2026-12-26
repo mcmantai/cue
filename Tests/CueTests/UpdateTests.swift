@@ -23,6 +23,14 @@ import Testing
         #expect(s.work == .idle && s.updateProblem.contains("genuine"))
     }
 
+    @Test func aVersionForANewerMacOSIsNotInstalledAndSaidToBe() {
+        found()
+        s.send(.update)
+        s.send(.updateFailed(.system))
+        #expect(s.work == .idle && s.updateProblem == "Cue 9.0.0 needs a newer macOS. You still have 0.0.7.")
+        #expect(!Release.newer("26.0", than: "26.0.0") && !Release.newer("26.0", than: "26.6.2") && Release.newer("27.0", than: "26.6.2"))
+    }
+
     @Test func anInstalledUpdateQuitsCue() {
         found()
         s.send(.update)
