@@ -24,19 +24,20 @@ private func story(_ parts: [Release.Part], _ l: Look, top: CGFloat) -> NSView {
 }
 
 /// A part of a page that is made again when what it shows is different.
-private final class Slot<Value: Equatable>: NSView {
-    private var value: Value?
+/// Not a generic class: Swift 6.3 crashes on one when it optimises for macOS 15.
+private final class Slot: NSView {
+    private var value: Any?
 
-    func draw(_ new: Value, _ make: () -> NSView) {
-        if new == value { return }
+    func draw<Value: Equatable>(_ new: Value, _ make: () -> NSView) {
+        if let old = value as? Value, old == new { return }
         value = new
         for v in subviews { v.removeFromSuperview() }
         fill(with: make())
     }
 }
 
-private func slot<V>() -> Slot<V> {
-    let s = Slot<V>()
+private func slot() -> Slot {
+    let s = Slot()
     s.setContentHuggingPriority(.init(1), for: .vertical)
     return s
 }
@@ -45,7 +46,7 @@ private func slot<V>() -> Slot<V> {
 final class UpdatePage: PageView {
     private struct Shown: Equatable { var notes: [Release.Part], dark: Bool, opaque: Bool }
     private let mark = Mark(40), new = label(18, .medium), old = label(12), line = rule()
-    private let notes: Slot<Shown> = slot()
+    private let notes = slot()
     private let how = Paragraph(12), no: Button, yes: Button
 
     init(_ s: Launcher) {
@@ -85,7 +86,7 @@ final class UpdatePage: PageView {
 /// What is new in this version.
 final class NotesPage: PageView {
     private struct Shown: Equatable { var story: [Release.Part], reading: Reading, dark: Bool, opaque: Bool }
-    private let body: Slot<Shown> = slot()
+    private let body = slot()
 
     init(_ s: Launcher) {
         super.init(s, back: .openSettings)
@@ -112,7 +113,7 @@ final class NotesPage: PageView {
 /// The apps that are left out of the list, where they can be brought back.
 final class HiddenPage: PageView {
     private struct Shown: Equatable { var apps: [App], dark: Bool, opaque: Bool }
-    private let body: Slot<Shown> = slot()
+    private let body = slot()
     private let line = rule(), unsaved = label(12), foot: NSStackView
 
     init(_ s: Launcher) {
