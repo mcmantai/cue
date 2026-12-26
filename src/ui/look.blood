@@ -17,7 +17,27 @@ pub struct Look {
     mark: ui.Color, key: ui.Color, on_key: ui.Color
 }
 
-pub fn look(dark: bool) -> Look {
+/// The colours to draw with. The desktop shows through them, unless macOS was asked for less transparency.
+pub fn look(dark: bool, opaque: bool = false) -> Look {
+    if opaque { return solid(dark) }
+    if dark {
+        Look {
+            glass: rgb(0x1c1c1e, 0.66)
+            soft: rgb(0xffffff, 0.80), line: rgb(0xffffff, 0.09), selected: rgb(0xffffff, 0.10), hover: rgb(0xffffff, 0.04)
+            fill: rgb(0xffffff, 0.05), fill_hover: rgb(0xffffff, 0.10), raised: rgb(0xffffff, 0.08)
+            ..solid(true)
+        }
+    } else {
+        Look {
+            glass: rgb(0xe6e6e6, 0.42)
+            soft: rgb(0x000000, 0.86), line: rgb(0x000000, 0.30), selected: rgb(0x000000, 0.22), hover: rgb(0x000000, 0.08)
+            fill: rgb(0x9a9a9a, 0.45), fill_hover: rgb(0x8a8a8a, 0.60), raised: rgb(0xffffff, 0.95)
+            ..solid(false)
+        }
+    }
+}
+
+priv fn solid(dark: bool) -> Look {
     if dark {
         Look {
             glass: rgb(0x222222, 0.92)

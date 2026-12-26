@@ -27,7 +27,7 @@ pub fn draw_hint(s: State, mut v: ui.View<Msg>, l: Look) {
 }
 
 pub fn draw_update(s: State, mut v: ui.View<Msg>) {
-    let l = look(dark(s))
+    let l = look(dark(s), s.opaque)
     let none = ui.Mods {}
     let busy = s.work is .Installing
     v.col("update", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(l.glass) }) }) { mut v =>

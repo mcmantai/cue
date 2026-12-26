@@ -33,6 +33,7 @@ pub extern service Native {
     fn update_version(mut out: [u8]) -> u64 = "cue_update_version";
     fn update_notes(mut out: [u8]) -> u64 = "cue_update_notes";
     fn still() -> i32 = "cue_still";
+    fn opaque() -> i32 = "cue_opaque";
 }
 
 /// What Cue asks of macOS. Tests stand in for it.
@@ -67,6 +68,7 @@ pub service Mac {
     fn update_version(mut out: [u8]) -> u64
     fn update_notes(mut out: [u8]) -> u64
     fn still() -> i32
+    fn opaque() -> i32
 }
 
 pub layer Mac.Live: Mac needs { Native } {
@@ -100,6 +102,7 @@ pub layer Mac.Live: Mac needs { Native } {
     fn update_version(mut out: [u8]) -> u64 { Native.update_version(mut out) }
     fn update_notes(mut out: [u8]) -> u64 { Native.update_notes(mut out) }
     fn still() -> i32 { Native.still() }
+    fn opaque() -> i32 { Native.opaque() }
 }
 
 pub const EV_THEME: i32 = 1

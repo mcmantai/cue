@@ -45,6 +45,8 @@ pub struct State {
     /// Whether this copy can replace itself, and whether macOS was asked for less motion.
     pub updatable: bool = false
     pub still: bool = false
+    /// Whether macOS was asked for less transparency, which keeps the window solid.
+    pub opaque: bool = false
     /// A version newer than this one, or "", and what it says is new.
     pub newest: str = ""
     pub notes: Vec<str> = []
@@ -120,6 +122,7 @@ priv fn hide(mut s: State) needs { Mac } {
 }
 
 pub fn show(mut s: State, mut cmds: ui.Cmds<Msg>) needs { Mac, std.sys.Fs } {
+    s.opaque = Mac.opaque() == 1
     s.apps = cue.apps.scan(s.home)
     offer(mut s)
     s.query = ""

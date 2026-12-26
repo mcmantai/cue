@@ -18,6 +18,10 @@ test "settings are changed by hand and remembered" {
     }
 }
 
+test "the desktop shows through, unless macOS was asked for less transparency" {
+    for dark in [true, false] { assert look(dark).glass.a < 0.7 && look(dark, true).glass.a > 0.9 }
+}
+
 test "Escape goes back from the settings to a search that is ready to type in" {
     provide { std.sys.MemFs, FakeMac } {
         let b = bench()?

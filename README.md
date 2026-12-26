@@ -40,6 +40,8 @@ Cue opens on the last five apps you opened with it, with all your apps below the
 
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 
+The window is frosted glass, so your desktop shows through. If Reduce transparency is on in System Settings, Cue stays solid.
+
 Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
 
 ## Settings

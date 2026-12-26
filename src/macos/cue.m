@@ -62,6 +62,9 @@ void cue_prepare(void) {
             && [event paramDescriptorForKeyword:keyAEPropData].enumCodeValue == keyAELaunchedAsLogInItem;
     }];
 }
+// 1 when macOS was asked for less transparency.
+int32_t cue_opaque(void) { return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency ? 1 : 0; }
+
 int32_t cue_at_login(void) { return g_at_login ? 1 : 0; }
 
 // Call once the first window exists: AppKit installs its own handlers for these before that. Its
