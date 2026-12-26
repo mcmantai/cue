@@ -8,6 +8,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
         .Search => draw_launcher(s, mut v)
         .Settings => draw_settings(s, mut v)
         .Update => draw_update(s, mut v)
+        .Notes => draw_notes(s, mut v)
     }
 }
 
@@ -43,9 +44,12 @@ priv fn draw_launcher(s: State, mut v: ui.View<Msg>) {
             } else {
                 results(s, mut v, l)
             }
-            v.row("foot", ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: if hinting(s) { 14.0 } else { 20.0 }, right: 12.0 } }) { mut v =>
+            rule(mut v, "rule2", l)
+            v.row("foot", ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: if hinting(s) { 14.0 } else { 24.0 }, right: 12.0 } }) { mut v =>
                 if hinting(s) { draw_hint(s, mut v, l) }
-                line(mut v, "note", s.launch_problem, l.bad, 12.0)
+                // Tells Cue Dev from the released Cue, which has nothing here.
+                if s.dev && s.launch_problem.is_empty() && !hinting(s) { line(mut v, "dev", "Cue Dev", l.soft, 12.0) }
+                else { line(mut v, "note", s.launch_problem, l.bad, 12.0) }
                 if target(s) is .Some(_) {
                     v.row("actions", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(ui.Style { radius: 6.0, hover_bg: .Some(l.hover) }) }) { mut v =>
                         v.on_click(.Actions)

@@ -3,7 +3,7 @@ namespace cue
 
 /// What the window is showing.
 @derive(Copy, Eq)
-pub enum Page { Search, Settings, Update }
+pub enum Page { Search, Settings, Update, Notes }
 
 @derive(Copy, Eq)
 pub enum Login { Off, On, NeedsApproval, Unavailable }
@@ -54,8 +54,11 @@ pub struct State {
     pub opaque: bool = false
     /// A version newer than this one, or "", and what it says is new.
     pub newest: str = ""
-    pub notes: Vec<str> = []
+    pub notes: Vec<cue.release.Part> = []
     pub work: Work = .Idle
+    /// What the release of this version says, and how far asking GitHub for it is.
+    pub story: Vec<cue.release.Part> = []
+    pub reading: Reading = .Not
     /// The user pressed "Check now", so they are told how it went.
     pub asked: bool = false
     pub up_to_date: bool = false
@@ -86,6 +89,8 @@ pub enum Msg {
     /// To the search, from another page.
     Back
     OpenUpdate
+    /// To what is new in this version.
+    OpenNotes
     CheckNow
     WatchUpdates
     Update
@@ -224,6 +229,8 @@ priv fn react(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Mac, 
                 if event == EV_UPDATE_CHECKED { checked(mut s) }
                 if event == EV_UPDATE_FAILED { update_failed(mut s) }
                 if event == EV_UPDATE_INSTALLED { cmds.quit() }
+                if event == EV_NOTES { s.story = own_notes(); s.reading = .Done }
+                if event == EV_NOTES_FAILED { s.reading = .Failed }
                 if event == EV_OPEN_FAILED {
                     let why = s.launch_problem.clone()
                     show(mut s, mut cmds)
@@ -242,6 +249,15 @@ priv fn react(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Mac, 
             cmds.send(.FocusSearch)
         }
         .OpenUpdate => { leave_page(mut s); s.page = .Update }
+        .OpenNotes => {
+            leave_page(mut s)
+            s.page = .Notes
+            // Asked for once. A version without notes may get them later.
+            if !(s.reading is .Loading) && s.story.is_empty() {
+                s.reading = .Loading
+                Mac.notes_get(VERSION)
+            }
+        }
         .CheckNow => if s.work is .Idle {
             s.work = .Checking
             s.asked = true

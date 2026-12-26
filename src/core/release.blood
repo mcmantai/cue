@@ -25,20 +25,34 @@ pub fn newer(a: str, b: str) -> bool {
     false
 }
 
-/// The notes as plain lines, at most `most`: no headings, bullets or links, and without what GitHub adds itself.
-pub fn notes(body: str, most: u64) -> Vec<str> {
-    let out: Vec<str> = []
+@derive(Copy, Eq)
+pub enum Kind { Text, Heading, Bullet }
+
+/// A line of the notes, without its Markdown.
+@derive(Eq)
+pub struct Part { pub kind: Kind, pub text: str }
+
+/// The notes line by line, without links and what GitHub adds itself.
+pub fn read(body: str) -> Vec<Part> {
+    let out: Vec<Part> = []
     for raw in body.lines() {
         let t = raw.trim()
-        if t.is_empty() || t.starts_with("#") || t.starts_with("<!--") || t.starts_with("**Full Changelog**") { continue }
-        if t.starts_with("* ") || t.starts_with("- ") { t = t[2..t.len()].trim() }
+        if t.is_empty() || t.starts_with("<!--") || t.starts_with("**Full Changelog**") { continue }
+        let kind: Kind = .Text
+        if t.starts_with("#") {
+            kind = .Heading
+            while t.starts_with("#") { t = t[1..t.len()].clone() }
+            t = t.trim()
+        } else if t.starts_with("* ") || t.starts_with("- ") {
+            kind = .Bullet
+            t = t[2..t.len()].trim()
+        }
         // "Faster search by @someone in https://…"
         let by: Option<u64> = try std.text.rfind(t, " by @")
         if by is .Some(i) && t[i..t.len()].contains(" in https://") { t = t[0..i].clone() }
         t = unlink(t).replace("**", "").replace("`", "")
         if t.is_empty() { continue }
-        if out.len() == most { let _ = try out.pop(); out.push("And more, on GitHub."); break }
-        out.push(t)
+        out.push(Part { kind, text: t })
     }
     out
 }

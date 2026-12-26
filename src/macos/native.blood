@@ -35,6 +35,8 @@ pub extern service Native {
     fn update_problem() -> i32 = "cue_update_problem";
     fn update_version(mut out: [u8]) -> u64 = "cue_update_version";
     fn update_notes(mut out: [u8]) -> u64 = "cue_update_notes";
+    fn notes_get(version: [u8]) = "cue_notes_get";
+    fn notes(mut out: [u8]) -> u64 = "cue_notes";
     fn still() -> i32 = "cue_still";
     fn opaque() -> i32 = "cue_opaque";
 }
@@ -73,6 +75,8 @@ pub service Mac {
     fn update_problem() -> i32
     fn update_version(mut out: [u8]) -> u64
     fn update_notes(mut out: [u8]) -> u64
+    fn notes_get(version: [u8])
+    fn notes(mut out: [u8]) -> u64
     fn still() -> i32
     fn opaque() -> i32
 }
@@ -110,6 +114,8 @@ pub layer Mac.Live: Mac needs { Native } {
     fn update_problem() -> i32 { Native.update_problem() }
     fn update_version(mut out: [u8]) -> u64 { Native.update_version(mut out) }
     fn update_notes(mut out: [u8]) -> u64 { Native.update_notes(mut out) }
+    fn notes_get(version: [u8]) { Native.notes_get(version) }
+    fn notes(mut out: [u8]) -> u64 { Native.notes(mut out) }
     fn still() -> i32 { Native.still() }
     fn opaque() -> i32 { Native.opaque() }
 }
@@ -123,6 +129,8 @@ pub const EV_OPEN_FAILED: i32 = 6
 pub const EV_UPDATE_CHECKED: i32 = 7
 pub const EV_UPDATE_FAILED: i32 = 8
 pub const EV_UPDATE_INSTALLED: i32 = 9
+pub const EV_NOTES: i32 = 10
+pub const EV_NOTES_FAILED: i32 = 11
 
 /// Why an update failed.
 pub const WHY_NETWORK: i32 = 1
