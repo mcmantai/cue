@@ -37,6 +37,13 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 
 Cue opens on the last five apps you opened with it, with your favorites above them and all your apps below. That list stays on your Mac, with your settings.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/favorites-dark.png">
+    <img src="docs/favorites-light.png" width="726" alt="Cue as it opens, with favorites above the recent apps and the alias “code” beside Visual Studio Code">
+  </picture>
+</p>
+
 To make the list your own, select an app and press <kbd>⌘</kbd> <kbd>K</kbd>:
 
 - **Add to Favorites** keeps it at the top.
