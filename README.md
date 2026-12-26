@@ -40,7 +40,7 @@ Cue opens on the last five apps you opened with it, with your favorites above th
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/favorites-dark.png">
-    <img src="docs/favorites-light.png" width="726" alt="Cue as it opens, with favorites above the recent apps and the alias “code” beside Visual Studio Code">
+    <img src="docs/favorites-light.png" width="726" alt="Favorites above the recent apps, the alias “code” beside Visual Studio Code, and the actions for Notes: add to favorites, set alias and hide">
   </picture>
 </p>
 
@@ -61,7 +61,7 @@ Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.png">
-    <img src="docs/settings-light.png" width="726" alt="Cue's settings: shortcut, theme, open at login and check for updates">
+    <img src="docs/settings-light.png" width="726" alt="Cue's settings: shortcut, theme, open at login, check for updates and hidden apps">
   </picture>
 </p>
 
@@ -69,6 +69,7 @@ Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
 - **Theme:** light, dark, or the same as your Mac.
 - **Open at login:** move Cue to Applications before turning this on.
 - **Check for updates:** Cue looks on GitHub once a day. When there is a new version, a small Q pulses in the corner. Click it to see what's new, then update or say not now. Nothing is installed unless you say yes.
+- **Hidden apps:** the apps you left out of the list, each with a button to bring it back. Only there once you have hidden one.
 
 Click the version at the bottom to see what's new in it.
 
