@@ -21,6 +21,10 @@ priv fn offer(mut s: State) {
 /// Whether to show that there is a new version that the user hasn't said no to.
 pub fn hinting(s: State) -> bool { !s.newest.is_empty() && (s.newest != s.prefs.skipped || s.work is .Installing) }
 
+/// Whether the Q keeps still. It pulses for a moment after the launcher opens, and while an update is
+/// installed. Never while Cue is hidden: drawing it takes power.
+pub fn calm(s: State) -> bool { s.still || !s.shown || !(s.pulsing || s.work is .Installing) }
+
 priv fn version() -> str needs { Mac } {
     let out: [u8; 64] = [0; 64]
     let n = Mac.update_version(mut out)

@@ -21,6 +21,11 @@ layer FakeMac: Mac {
         let notes: [u8] = "/Applications/Notes.app"
         if path == mail { 0x3399ff } else if path == notes { 0xffcc00 } else { 0 }
     }
+    fn learn_color(path: [u8]) {}
+    fn app_name(path: [u8], mut out: [u8]) -> u64 {
+        let find: [u8] = "/Applications/FindMy.app"
+        if path == find { fill("Find My", mut out) } else { 0 }
+    }
     fn quit_app(path: [u8]) {}
     fn place(w: f32, h: f32, mut out: [f32]) { out[0] = 10.0; out[1] = 20.0 }
     fn login_status() -> i32 { 0 }

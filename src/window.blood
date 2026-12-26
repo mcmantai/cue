@@ -76,6 +76,8 @@ pub fn run(home: str, settings: bool) -> u8 needs { Mac, std.sys.Fs, ui.WindowHo
             let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.set_dock_icon_visible(false) }
             if settings { let _ = r.send(mut s, ui.app.MAIN, .OpenSettings, { mut s, move m, mut c => update(mut s, move m, mut c) }) }
             else if Mac.at_login() == 0 { let _ = r.send(mut s, ui.app.MAIN, .Toggle, { mut s, move m, mut c => update(mut s, move m, mut c) }) }
+            // Started at login, it waits out of sight, and has time to get ready.
+            else { find_apps(mut s) }
             r.wake_now()
         }
         let refused = false

@@ -45,6 +45,9 @@ pub struct State {
     /// Whether this copy can replace itself, and whether macOS was asked for less motion.
     pub updatable: bool = false
     pub still: bool = false
+    /// How often the launcher was shown, and whether the Q of an update still pulses since the last time.
+    pub opened: u64 = 0
+    pub pulsing: bool = false
     /// Whether macOS was asked for less transparency, which keeps the window solid.
     pub opaque: bool = false
     /// A version newer than this one, or "", and what it says is new.
@@ -86,6 +89,8 @@ pub enum Msg {
     Update
     NotNow
     FocusSearch
+    /// The Q has pulsed long enough since the launcher was shown for this time.
+    Rest(u64)
     Theme(cue.prefs.Theme)
     Record
     Login
@@ -123,7 +128,7 @@ priv fn hide(mut s: State) needs { Mac } {
 
 pub fn show(mut s: State, mut cmds: ui.Cmds<Msg>) needs { Mac, std.sys.Fs } {
     s.opaque = Mac.opaque() == 1
-    s.apps = cue.apps.scan(s.home)
+    find_apps(mut s)
     offer(mut s)
     s.query = ""
     s.launch_problem = ""
@@ -134,6 +139,9 @@ pub fn show(mut s: State, mut cmds: ui.Cmds<Msg>) needs { Mac, std.sys.Fs } {
     s.shown = true
     s.had_focus = false
     s.pointer = .None
+    s.opened += 1
+    s.pulsing = true
+    cmds.after(PULSES, .Rest(s.opened))
     cmds.send(.FocusSearch)
 }
 
@@ -259,6 +267,7 @@ priv fn react(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Mac, 
         }
         // A message of its own, so that the field has been drawn by the time it is given the keyboard.
         .FocusSearch => cmds.focus(ui.key("launcher").child("page").child("top").child("search"))
+        .Rest(time) => if time == s.opened { s.pulsing = false }
         .Theme(t) => { s.prefs.theme = t; save(mut s) }
         .Record => {
             s.hotkey_problem = ""

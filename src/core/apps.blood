@@ -5,6 +5,8 @@ namespace cue.apps
 pub struct App {
     pub name: str
     pub path: str
+    /// What its file is called, when that isn't its name. It is found by either.
+    pub file: str = ""
 }
 
 /// How many folders deep to look inside an Applications folder, for apps such as Python's.
@@ -34,9 +36,11 @@ pub fn scan(home: str) -> Vec<App> needs { std.sys.Fs } {
     let finder = "/System/Library/CoreServices/Finder.app"
     let there: Option<bool> = try std.sys.Fs.exists(finder)
     if there ?? false { out.push(App { name: "Finder", path: finder }) }
-    out.sort_by { a, b => std.text.cmp(std.text.lower(a.name), std.text.lower(b.name)) }
+    sort(mut out)
     out
 }
+
+pub fn sort(mut apps: Vec<App>) { apps.sort_by { a, b => std.text.cmp(std.text.lower(a.name), std.text.lower(b.name)) } }
 
 /// Where in the name the match is, best first.
 priv const STARTS: i64 = 0
@@ -52,12 +56,20 @@ pub fn search(apps: Vec<App>, query: str) -> Vec<u64> {
     let q = std.text.lower(query.trim())
     let hits: Vec<Hit> = []
     for i in 0..apps.len() {
-        if place(q, apps[i].name) is .Some(p) { hits.push(Hit { index: i, place: p, len: apps[i].name.len() }) }
+        if best(q, apps[i]) is .Some(p) { hits.push(Hit { index: i, place: p, len: apps[i].name.len() }) }
     }
     if !q.is_empty() { hits.sort_by { a, b => rank(a, b) } }
     let out: Vec<u64> = []
     for h in hits { out.push(h.index) }
     out
+}
+
+priv fn best(q: str, app: App) -> Option<i64> {
+    let named = place(q, app.name)
+    if app.file.is_empty() { return named }
+    let .Some(f) = place(q, app.file) else { return named }
+    let .Some(n) = named else { return .Some(f) }
+    .Some(std.num.min<i64>(n, f))
 }
 
 priv fn place(q: str, name: str) -> Option<i64> {

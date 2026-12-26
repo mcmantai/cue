@@ -36,6 +36,26 @@ priv fn rows(n: u64, recent: u64, view: f32) -> ui.VList {
     ui.VList.from(std.num.max<u64>(n, 1), 0, heights, heads, view, ROW)
 }
 
+/// Looks for the apps on this Mac again, and has their colours worked out before they are needed.
+pub fn find_apps(mut s: State) needs { Mac, std.sys.Fs } {
+    let apps: Vec<cue.apps.App> = []
+    for a in cue.apps.scan(s.home) {
+        let shown = app_name(a.path)
+        apps.push(if shown.is_empty() || shown == a.name { a.clone() } else { cue.apps.App { name: shown, path: a.path.clone(), file: a.name.clone() } })
+        Mac.learn_color(a.path)
+    }
+    cue.apps.sort(mut apps)
+    s.apps = apps
+}
+
+/// The name macOS shows for an app, which may not be its file's.
+priv fn app_name(path: str) -> str needs { Mac } {
+    let out: [u8; 256] = [0; 256]
+    let n = Mac.app_name(path, mut out)
+    let text: Option<str> = try std.text.from_utf8_slice(out[0..n])
+    text ?? ""
+}
+
 pub fn refilter(mut s: State) {
     s.menu = false
     s.found = cue.apps.search(s.apps, s.query)

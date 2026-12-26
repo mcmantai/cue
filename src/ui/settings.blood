@@ -1,7 +1,7 @@
 /// The settings, shown in the launcher in place of the search.
 namespace cue
 
-pub const VERSION: str = "0.0.2"
+pub const VERSION: str = "0.0.3"
 
 /// A setting: its name, what it does or what went wrong, and its control on the right.
 priv fn setting(mut v: ui.View<Msg>, key: str, name: str, note: str, problem: str, l: Look, control: |mut ui.View<Msg>| -> ()) {

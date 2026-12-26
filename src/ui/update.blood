@@ -5,6 +5,8 @@ namespace cue
 pub const NOTES: u64 = 7
 /// How long the tail takes to fade and come back.
 priv const PULSE_NS: u64 = 1_800_000_000
+/// How long it goes on after the launcher opens: three times.
+pub const PULSES: std.time.Duration = std.time.millis(5400)
 
 /// Cue's Q. Its tail pulses unless it is `still`. Matches app/icon.swift.
 pub fn mark(mut v: ui.View<Msg>, key: str, size: f32, still: bool, l: Look) {
@@ -21,7 +23,7 @@ pub fn mark(mut v: ui.View<Msg>, key: str, size: f32, still: bool, l: Look) {
 pub fn draw_hint(s: State, mut v: ui.View<Msg>, l: Look) {
     v.row("update", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, gap: 7.0, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(ui.Style { radius: 6.0, hover_bg: .Some(l.hover) }) }) { mut v =>
         v.on_click(.OpenUpdate)
-        mark(mut v, "mark", 14.0, s.still, l)
+        mark(mut v, "mark", 14.0, calm(s), l)
         word(mut v, "label", if s.work is .Installing { "Updating…" } else { "${s.newest} is ready" }, l.soft, 12.0)
     }
 }
@@ -38,7 +40,7 @@ pub fn draw_update(s: State, mut v: ui.View<Msg>) {
         rule(mut v, "rule", l)
         v.col("body", ui.Box { h: .Fill, pad: ui.Insets.xy(24.0, 16.0) }) { mut v =>
             v.row("about", ui.Box { h: .Fixed { pt: 60.0 }, gap: 16.0, align: .Center }) { mut v =>
-                mark(mut v, "mark", 40.0, s.still, l)
+                mark(mut v, "mark", 40.0, calm(s), l)
                 v.col("versions", ui.Box { gap: 3.0 }) { mut v =>
                     line(mut v, "new", "Cue ${s.newest} is ready", l.text, 18.0, ui.FACE_MEDIUM)
                     line(mut v, "old", "You have $VERSION", l.soft, 12.0)

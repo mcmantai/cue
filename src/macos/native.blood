@@ -14,6 +14,8 @@ pub extern service Native {
     fn copy(text: [u8]) = "cue_copy";
     fn running(path: [u8]) -> i32 = "cue_running";
     fn icon_color(path: [u8]) -> u32 = "cue_icon_color";
+    fn learn_color(path: [u8]) = "cue_learn_color";
+    fn app_name(path: [u8], mut out: [u8]) -> u64 = "cue_app_name";
     fn quit_app(path: [u8]) = "cue_quit_app";
     fn place(w: f32, h: f32, mut out: [f32]) = "cue_place";
     fn login_status() -> i32 = "cue_login_status";
@@ -49,6 +51,8 @@ pub service Mac {
     fn copy(text: [u8])
     fn running(path: [u8]) -> i32
     fn icon_color(path: [u8]) -> u32
+    fn learn_color(path: [u8])
+    fn app_name(path: [u8], mut out: [u8]) -> u64
     fn quit_app(path: [u8])
     fn place(w: f32, h: f32, mut out: [f32])
     fn login_status() -> i32
@@ -83,6 +87,8 @@ pub layer Mac.Live: Mac needs { Native } {
     fn copy(text: [u8]) { Native.copy(text) }
     fn running(path: [u8]) -> i32 { Native.running(path) }
     fn icon_color(path: [u8]) -> u32 { Native.icon_color(path) }
+    fn learn_color(path: [u8]) { Native.learn_color(path) }
+    fn app_name(path: [u8], mut out: [u8]) -> u64 { Native.app_name(path, mut out) }
     fn quit_app(path: [u8]) { Native.quit_app(path) }
     fn place(w: f32, h: f32, mut out: [f32]) { Native.place(w, h, mut out) }
     fn login_status() -> i32 { Native.login_status() }

@@ -169,13 +169,59 @@ static uint32_t icon_color(NSString *path) {
     return (uint32_t)lround(rgb[0] * 255) << 16 | (uint32_t)lround(rgb[1] * 255) << 8 | (uint32_t)lround(rgb[2] * 255);
 }
 
+static NSMutableDictionary<NSString *, NSNumber *> *g_colors;  // by path
+static NSMutableOrderedSet<NSString *> *g_unlearned;
+
+static uint32_t color_of(NSString *path) {
+    if (!g_colors) g_colors = [NSMutableDictionary dictionary];
+    if (!g_colors[path]) g_colors[path] = @(icon_color(path));
+    return g_colors[path].unsignedIntValue;
+}
+
 uint32_t cue_icon_color(const uint8_t *bytes, uint64_t len) {
-    static NSMutableDictionary<NSString *, NSNumber *> *known;
+    NSString *path = text_of(bytes, len);
+    return path ? color_of(path) : 0;
+}
+
+// One icon at a time with a pause after each, so that typing never waits for more than one.
+static void learn_next(void) {
+    @autoreleasepool {
+        NSString *path = g_unlearned.firstObject;
+        if (!path) return;
+        color_of(path);
+        [g_unlearned removeObjectAtIndex:0];
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ learn_next(); });
+}
+
+// Works out an app's colour soon, since a few icons are slow to draw.
+void cue_learn_color(const uint8_t *bytes, uint64_t len) {
+    NSString *path = text_of(bytes, len);
+    if (!path || g_colors[path]) return;
+    if (!g_unlearned) g_unlearned = [NSMutableOrderedSet orderedSet];
+    bool idle = g_unlearned.count == 0;
+    [g_unlearned addObject:path];
+    if (idle) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ learn_next(); });
+}
+
+// The name macOS shows for an app, as UTF-8. Returns its length, 0 for none. Remembered, since asking
+// takes long enough to notice for all of them.
+uint64_t cue_app_name(const uint8_t *bytes, uint64_t len, uint8_t *out, uint64_t cap) {
+    static NSMutableDictionary<NSString *, NSData *> *known;
     if (!known) known = [NSMutableDictionary dictionary];
     NSString *path = text_of(bytes, len);
     if (!path) return 0;
-    if (!known[path]) known[path] = @(icon_color(path));
-    return known[path].unsignedIntValue;
+    NSData *text = known[path];
+    if (!text) {
+        NSString *name = [NSFileManager.defaultManager displayNameAtPath:path];
+        // There when Finder is set to show every extension.
+        if ([name.pathExtension.lowercaseString isEqualToString:@"app"]) name = name.stringByDeletingPathExtension;
+        text = [name dataUsingEncoding:NSUTF8StringEncoding] ?: NSData.data;
+        known[path] = text;
+    }
+    if (text.length > cap) return 0;
+    memcpy(out, text.bytes, text.length);
+    return text.length;
 }
 
 // Where a window this size goes on the screen with the pointer: centred, a little above the middle.

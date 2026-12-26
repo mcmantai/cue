@@ -10,6 +10,18 @@ test "apps are found in folders but not inside other apps" {
     }
 }
 
+test "an app goes by the name macOS shows, and is found by its file's name too" {
+    provide { std.sys.MemFs, FakeMac } {
+        put("/Applications/FindMy.app/Contents")?
+        let b = bench()?
+        for q in ["find my", "findmy"] {
+            b.s.query = q.clone()
+            refilter(mut b.s)
+            assert b.s.found.len() == 1 && name_at(b.s, 0) == "Find My"
+        }
+    }
+}
+
 /// The names found for `query`, in order, each followed by a comma.
 fn found(names: Vec<str>, query: str) -> str {
     let apps: Vec<cue.apps.App> = []

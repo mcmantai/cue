@@ -70,6 +70,26 @@ test "checking by hand says how it went, and the daily check fails quietly" {
     }
 }
 
+test "the Q pulses for a moment after the launcher opens, and never while it is hidden" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        let cmds = ui.Cmds.new<Msg>()
+        assert !calm(b.s)
+        press(mut b, .Hotkey { id: HOTKEY })
+        assert !b.s.shown && calm(b.s)
+        press(mut b, .Hotkey { id: HOTKEY })
+        // Left over from the first time.
+        update(mut b.s, .Rest(1), mut cmds)
+        assert !calm(b.s)
+        update(mut b.s, .Rest(2), mut cmds)
+        assert calm(b.s)
+        b.s.work = .Installing
+        assert !calm(b.s)
+        b.s.still = true
+        assert calm(b.s)
+    }
+}
+
 test "versions compare by number, and anything odd is not newer" {
     assert cue.release.newer("0.1.0", "0.0.0")
     assert cue.release.newer("0.10.0", "0.9.9")
