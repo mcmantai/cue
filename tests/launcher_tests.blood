@@ -81,6 +81,23 @@ test "nothing matches, and Return does nothing" {
     }
 }
 
+test "the trackpad scrolls the list with the pointer over an app, and the selection stays" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        let y: f32 = TOP + 9.0 + ROW * 2.5
+        send(mut b, .Move { x: 200.0, y })
+        let was = b.s.selected
+        send(mut b, .Wheel { x: 200.0, y, dy: 30.0, precise: true })
+        assert b.s.list.offset() == ui.engine.units(30.0)
+        assert b.s.selected == was
+        // It stops at both ends.
+        send(mut b, .Wheel { x: 200.0, y, dy: 5000.0, precise: true })
+        assert b.s.list.offset() == ui.engine.units(ROW * b.s.found.len().to_f32() - ROW * 8.0)
+        send(mut b, .Wheel { x: 200.0, y, dy: -5000.0, precise: true })
+        assert b.s.list.offset() == 0
+    }
+}
+
 test "arrows move the selection, go round, and scroll it into sight" {
     provide { std.sys.MemFs, FakeMac } {
         let b = bench()?
