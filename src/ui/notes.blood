@@ -1,0 +1,46 @@
+/// What a release says about itself, laid out as it is on GitHub, and the page with that for this version.
+namespace cue
+
+pub fn draw_notes(s: State, mut v: ui.View<Msg>) {
+    let l = look(dark(s), s.opaque)
+    let none = ui.Mods {}
+    v.col("notes", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(l.glass) }) }) { mut v =>
+        v.key(.Hotkey { id: HOTKEY }, none, .Toggle)
+        v.key(.Escape, none, .OpenSettings)
+        header(mut v, "Cue $VERSION", l, .OpenSettings)
+        rule(mut v, "rule", l)
+        match s.reading {
+            .Done => if s.story.is_empty() { aside(mut v, "There are no release notes for this version yet.", l) } else { story(s.story, mut v, l, 20.0) }
+            .Failed => {
+                v.col("failed", ui.Box { h: .Fill, gap: 14.0, align: .Center, justify: .Center }) { mut v =>
+                    word(mut v, "why", "Couldn't reach GitHub. Check your connection and try again.", l.soft, 14.0)
+                    button(mut v, "again", "Try again", l, .OpenNotes)
+                }
+            }
+            _ => aside(mut v, "Getting the release notes…", l)
+        }
+    }
+}
+
+priv fn aside(mut v: ui.View<Msg>, text: str, l: Look) {
+    v.col("aside", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => word(mut v, "text", text, l.soft, 14.0) }
+}
+
+/// Notes that scroll when they are long, `top` below what is above them.
+pub fn story(parts: Vec<cue.release.Part>, mut v: ui.View<Msg>, l: Look, top: f32) {
+    v.scroll("story", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: 24.0, right: 24.0, top, bottom: 20.0 } }) { mut v =>
+        for i in 0..parts.len() {
+            let part = parts[i]
+            v.row_ix(i, ui.Box { h: .Hug, gap: 10.0, pad: ui.Insets { top: if part.kind is .Heading && i > 0 { 12.0 } else { 0.0 } } }) { mut v =>
+                match part.kind {
+                    .Heading => line(mut v, "heading", part.text, l.text, 18.0, ui.FACE_SEMIBOLD)
+                    .Bullet => {
+                        word(mut v, "dot", "•", l.soft, 14.0)
+                        para(mut v, "text", part.text, l.text, 14.0)
+                    }
+                    .Text => para(mut v, "text", part.text, l.text, 14.0)
+                }
+            }
+        }
+    }
+}

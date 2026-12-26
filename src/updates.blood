@@ -4,6 +4,9 @@ namespace cue
 @derive(Copy, Eq)
 pub enum Work { Idle, Checking, Installing }
 
+@derive(Copy, Eq)
+pub enum Reading { Not, Loading, Done, Failed }
+
 /// Stands for the update among the apps, in place of a path.
 pub const UPDATE_ROW: str = "cue:update"
 
@@ -32,11 +35,19 @@ priv fn version() -> str needs { Mac } {
     text ?? ""
 }
 
-priv fn release_notes() -> Vec<str> needs { Mac } {
+priv fn release_notes() -> Vec<cue.release.Part> needs { Mac } {
     let out: [u8; 8192] = [0; 8192]
     let n = Mac.update_notes(mut out)
     let text: Option<str> = try std.text.from_utf8_slice(out[0..n])
-    cue.release.notes(text ?? "", NOTES)
+    cue.release.read(text ?? "")
+}
+
+/// What the release of this version says, once GitHub has answered.
+priv fn own_notes() -> Vec<cue.release.Part> needs { Mac } {
+    let out: [u8; 8192] = [0; 8192]
+    let n = Mac.notes(mut out)
+    let text: Option<str> = try std.text.from_utf8_slice(out[0..n])
+    cue.release.read(text ?? "")
 }
 
 /// GitHub answered: remembers the version if it is newer.

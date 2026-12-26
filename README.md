@@ -57,6 +57,8 @@ Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
 - **Open at login:** move Cue to Applications before turning this on.
 - **Check for updates:** Cue looks on GitHub once a day. When there is a new version, a small Q pulses in the corner. Click it to see what's new, then update or say not now. Nothing is installed unless you say yes.
 
+Click the version at the bottom to see what's new in it.
+
 ## License
 
 [MIT](LICENSE)

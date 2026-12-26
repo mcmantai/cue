@@ -45,6 +45,8 @@ layer FakeMac: Mac {
     fn update_problem() -> i32 { WHY_UNTRUSTED }
     fn update_version(mut out: [u8]) -> u64 { fill("9.0.0", mut out) }
     fn update_notes(mut out: [u8]) -> u64 { fill("## What's Changed\n* Quicker search", mut out) }
+    fn notes_get(version: [u8]) {}
+    fn notes(mut out: [u8]) -> u64 { fill("Finds more.\n\n## What's in it\n\n- Type `vsc`.", mut out) }
     fn still() -> i32 { 0 }
     fn opaque() -> i32 { 0 }
 }

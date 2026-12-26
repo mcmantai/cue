@@ -1,8 +1,6 @@
 /// Offering a new version: the pulsing Q, and the page that asks.
 namespace cue
 
-/// Notes that fit on the page.
-pub const NOTES: u64 = 7
 /// How long the tail takes to fade and come back.
 priv const PULSE_NS: u64 = 1_800_000_000
 /// How long it goes on after the launcher opens: three times.
@@ -38,18 +36,15 @@ pub fn draw_update(s: State, mut v: ui.View<Msg>) {
         if !busy { v.key(.Enter, none, .Update) }
         header(mut v, "Update", l)
         rule(mut v, "rule", l)
-        v.col("body", ui.Box { h: .Fill, pad: ui.Insets.xy(24.0, 16.0) }) { mut v =>
-            v.row("about", ui.Box { h: .Fixed { pt: 60.0 }, gap: 16.0, align: .Center }) { mut v =>
+        v.col("body", ui.Box { h: .Fill }) { mut v =>
+            v.row("about", ui.Box { h: .Fixed { pt: 80.0 }, gap: 16.0, align: .Center, pad: ui.Insets { left: 24.0, right: 24.0, top: 16.0, bottom: 4.0 } }) { mut v =>
                 mark(mut v, "mark", 40.0, calm(s), l)
                 v.col("versions", ui.Box { gap: 3.0 }) { mut v =>
                     line(mut v, "new", "Cue ${s.newest} is ready", l.text, 18.0, ui.FACE_MEDIUM)
                     line(mut v, "old", "You have $VERSION", l.soft, 12.0)
                 }
             }
-            v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 10.0 })
-            for i in 0..s.notes.len() {
-                v.row_ix(i, ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => line(mut v, "note", s.notes[i], l.text, 14.0) }
-            }
+            story(s.notes, mut v, l, 10.0)
         }
         rule(mut v, "rule2", l)
         v.row("foot", ui.Box { h: .Fixed { pt: 48.0 }, gap: 10.0, align: .Center, pad: ui.Insets { left: 24.0, right: 14.0 } }) { mut v =>
