@@ -44,5 +44,28 @@ test "the start of the name comes first, then the start of a word, then the midd
     assert found(dev, "code") == "CodeRunner,Visual Studio Code,Xcode,"
     assert found(dev, "tim") == "FaceTime,Sentiment,"
     assert found(dev, "écr") == "Café Écran,"
-    assert found(dev, "vsc") == ""
+}
+
+test "the first letters of a name's words find it, after names with a word that starts that way" {
+    let dev: Vec<str> = ["Visual Studio Code", "Microsoft Word", "FaceTime", "FTP Client", "My Ftp", "App Store"]
+    assert found(dev, "vsc") == "Visual Studio Code,"
+    assert found(dev, "VS") == "Visual Studio Code,"
+    assert found(dev, "ft") == "FTP Client,My Ftp,FaceTime,Microsoft Word,"
+    // Only from the first word on, and with none left out.
+    assert found(dev, "sc") == ""
+    assert found(dev, "vc") == ""
+}
+
+test "accents make no difference, in the name or in what is typed" {
+    // The last one has its accents as characters of their own, as some disks keep them.
+    let names: Vec<str> = ["Café Écran", "Cafeteria", "Łódź", "Cafe\u{301} Noir"]
+    for q in ["cafe", "café", "CAFÉ", "cafe\u{301}"] { assert found(names, q) == "Cafeteria,Cafe\u{301} Noir,Café Écran," }
+    assert found(names, "ecr") == "Café Écran,"
+    assert found(names, "ce") == "Café Écran,"
+    assert found(names, "lodz") == "Łódź,"
+}
+
+test "an app is found by the first letters of its file's name too" {
+    let apps: Vec<cue.apps.App> = [cue.apps.App { name: "Code", path: "", file: "Visual Studio Code" }]
+    assert cue.apps.search(apps, "vsc").len() == 1
 }
