@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "cue",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS(.v15)],
     products: [.executable(name: "cue", targets: ["CueApp"])],
     targets: [
         // What Cue does, without a window: finding apps, the settings, and what each key and click means.

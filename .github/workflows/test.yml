@@ -22,3 +22,15 @@ jobs:
           persist-credentials: false
       - run: swift test
       - run: ./build.sh
+
+  # The oldest macOS that Cue runs on.
+  test-macos-15:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The one it comes with doesn't know Liquid Glass.
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - run: swift test

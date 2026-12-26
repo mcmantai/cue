@@ -33,7 +33,7 @@ final class SearchPage: Box, NSTextFieldDelegate {
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.cell?.wraps = false
-        field.allowsWritingTools = false
+        if #available(macOS 15.2, *) { field.allowsWritingTools = false }
         field.isAutomaticTextCompletionEnabled = false
         field.delegate = self
         hint.fill(with: row([hintMark, hintText], gap: 7, left: 6, right: 6).hugging())

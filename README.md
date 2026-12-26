@@ -4,7 +4,7 @@
 <p align="center">
   <a href="https://github.com/mcmantai/cue/releases/latest"><img src="https://img.shields.io/github/v/release/mcmantai/cue?style=flat-square&label=release&color=0a84ff" alt="Latest release"></a>
   <a href="https://github.com/mcmantai/cue/releases"><img src="https://img.shields.io/github/downloads/mcmantai/cue/total?style=flat-square&color=0a84ff" alt="Downloads"></a>
-  <a href="#install"><img src="https://img.shields.io/badge/macOS-26%2B-black?style=flat-square&logo=apple&logoColor=white" alt="macOS 26 or later"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple&logoColor=white" alt="macOS 15 or later"></a>
   <a href="Package.swift"><img src="https://img.shields.io/badge/Swift-6-f05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/mcmantai/cue?style=flat-square&color=34c759" alt="MIT license"></a>
 </p>
@@ -20,9 +20,9 @@ Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere, type part of an app's name, and 
 
 ## Install
 
-Cue needs macOS 26 or later on a Mac with Apple silicon.
+Cue needs macOS 15 or later on a Mac with Apple silicon.
 
-Download `Cue-macOS26.zip` from [Releases](https://github.com/mcmantai/cue/releases), unzip it, and move `Cue.app` to Applications.
+Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), unzip it, and move `Cue.app` to Applications.
 
 ## Use
 
@@ -54,7 +54,7 @@ To make the list your own, select an app and press <kbd>⌘</kbd> <kbd>K</kbd>:
 
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 
-The window is Liquid Glass, so your desktop shows through. If Reduce transparency is on in System Settings, Cue stays solid.
+The window is frosted glass, or Liquid Glass on macOS 26, so your desktop shows through. If Reduce transparency is on in System Settings, Cue stays solid.
 
 Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
 

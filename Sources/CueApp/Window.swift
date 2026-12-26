@@ -15,7 +15,7 @@ final class Window: NSObject, NSWindowDelegate {
     private let launcher: Launcher
     let panel: NSPanel = Panel(contentRect: CGRect(x: 0, y: 0, width: Launcher.width, height: Launcher.height),
                               styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
-    private let glass = NSGlassEffectView(), tint = Box(radius: 20)
+    private let tint = Box(radius: 20)
     let search: SearchPage
     private var page: NSView?
     private var pages: [Page: PageView] = [:]
@@ -36,8 +36,7 @@ final class Window: NSObject, NSWindowDelegate {
         panel.animationBehavior = .none
         panel.autorecalculatesKeyViewLoop = true
         panel.delegate = self
-        glass.cornerRadius = 20
-        glass.contentView = tint
+        let glass = Self.glass(under: tint)
         let shape = Box(radius: 20)
         shape.layer!.masksToBounds = true
         shape.addSubview(glass)
@@ -45,6 +44,24 @@ final class Window: NSObject, NSWindowDelegate {
         panel.contentView = shape
         glass.frame = shape.bounds
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [unowned self] event in take(event) ? nil : event }
+    }
+
+    /// Liquid Glass where macOS has it, and a blur of the desktop before that.
+    private static func glass(under view: NSView) -> NSView {
+        if #available(macOS 26, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = 20
+            glass.contentView = view
+            return glass
+        }
+        let blur = NSVisualEffectView()
+        blur.material = .hudWindow
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        view.frame = blur.bounds
+        view.autoresizingMask = [.width, .height]
+        blur.addSubview(view)
+        return blur
     }
 
     // Clicking anywhere else puts the launcher away.
