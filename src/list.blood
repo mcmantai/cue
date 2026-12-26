@@ -99,13 +99,21 @@ priv fn lead(mut s: State) {
     s.found = order
 }
 
-/// Puts the app whose alias was typed first, and leaves out hidden apps unless their whole name was typed.
+/// Puts the app whose alias was typed first. One whose alias is still being typed comes after the apps whose
+/// name starts that way, so that it doesn't take their place. Hidden apps need their whole name or alias.
 priv fn sift(mut s: State) {
     let out: Vec<u64> = []
     for a in s.prefs.aliases { if cue.apps.same(a.name, s.query) && find(s, a.path) is .Some(i) { out.push(i) } }
+    let rest: Vec<u64> = []
     for i in s.found {
-        if !out.contains(i) && (!hidden(s, s.apps[i].path) || cue.apps.named(s.apps[i], s.query)) { out.push(i) }
+        let app = s.apps[i]
+        if out.contains(i) || (hidden(s, app.path) && !cue.apps.named(app, s.query)) { continue }
+        if cue.apps.starts(app.name, s.query) || cue.apps.starts(app.file, s.query) { out.push(i) } else { rest.push(i) }
     }
+    for a in s.prefs.aliases {
+        if cue.apps.starts(a.name, s.query) && !hidden(s, a.path) && find(s, a.path) is .Some(i) && !out.contains(i) { out.push(i) }
+    }
+    for i in rest { if !out.contains(i) { out.push(i) } }
     s.found = out
 }
 

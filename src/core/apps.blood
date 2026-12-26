@@ -69,6 +69,9 @@ pub fn search(apps: Vec<App>, query: str) -> Vec<u64> {
 /// Whether two texts are the same to a search.
 pub fn same(a: str, b: str) -> bool { plain(a.trim()) == plain(b.trim()) }
 
+/// Whether `text` starts with `query`.
+pub fn starts(text: str, query: str) -> bool { plain(text).starts_with(plain(query.trim())) }
+
 /// Whether `query` is the app's whole name, or its file's.
 pub fn named(app: App, query: str) -> bool { same(app.name, query) || (!app.file.is_empty() && same(app.file, query)) }
 

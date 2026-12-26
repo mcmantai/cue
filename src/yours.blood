@@ -8,6 +8,22 @@ pub fn favorite(s: State, path: str) -> bool { s.prefs.favorites.contains(path) 
 
 pub fn hidden(s: State, path: str) -> bool { s.prefs.hidden.contains(path) }
 
+/// The positions in `apps` of the hidden apps that are still there.
+pub fn hidden_apps(s: State) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..s.apps.len() { if hidden(s, s.apps[i].path) { out.push(i) } }
+    out
+}
+
+/// Brings back app `i`, from the page that lists the hidden ones.
+priv fn unhide(mut s: State, i: u64) needs { std.sys.Fs } {
+    if i >= s.apps.len() { return }
+    s.prefs.hidden = without(s.prefs.hidden, s.apps[i].path)
+    save(mut s)
+    s.note = ""
+    refilter(mut s)
+}
+
 /// The app's alias, or "".
 pub fn alias(s: State, path: str) -> str {
     for a in s.prefs.aliases { if a.path == path { return a.name.clone() } }
@@ -52,7 +68,7 @@ priv fn turn_hidden(mut s: State, app: cue.apps.App) needs { std.sys.Fs } {
         s.prefs.favorites = without(s.prefs.favorites, app.path)
     }
     s.prefs.hidden = paths
-    settle(mut s, if on { "${app.name} is back in the list" } else { "${app.name} is hidden. Type its full name to find it." })
+    settle(mut s, if on { "${app.name} is back in the list" } else { "${app.name} is hidden. You can bring it back in Settings." })
     refilter(mut s)
     if on { select(mut s, app.path) }
 }

@@ -67,6 +67,12 @@ priv fn choices(s: State, mut v: ui.View<Msg>, l: Look) {
         else if s.updatable && !(s.work is .Checking) { button(mut v, "check", "Check now", l, .CheckNow) }
         if s.updatable { toggle(mut v, "switch", "Check for updates", s.prefs.updates, false, l, .WatchUpdates) } else { word(mut v, "unavailable", "Not available", l.soft, 13.0) }
     }
+    // Only there when there is something to bring back.
+    let n = hidden_apps(s).len()
+    if n > 0 {
+        rule(mut v, "r4", l)
+        setting(mut v, "hidden", "Hidden apps", if n == 1 { "1 app is left out of the list." } else { "$n apps are left out of the list." }, "", l) { mut v => button(mut v, "show", "Show", l, .OpenHidden) }
+    }
 }
 
 priv fn recorder(s: State, mut v: ui.View<Msg>, l: Look) {

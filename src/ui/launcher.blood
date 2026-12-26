@@ -9,6 +9,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
         .Settings => draw_settings(s, mut v)
         .Update => draw_update(s, mut v)
         .Notes => draw_notes(s, mut v)
+        .Hidden => draw_hidden(s, mut v)
     }
 }
 

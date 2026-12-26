@@ -91,7 +91,7 @@ test "a hidden app is only found by its full name, where it can be brought back"
         send(mut b, .Commit { text: "mail" })
         choose(mut b, .Favorite)
         choose(mut b, .Hide)
-        assert b.s.shown && b.s.note == "Mail is hidden. Type its full name to find it."
+        assert b.s.shown && b.s.note == "Mail is hidden. You can bring it back in Settings."
         assert b.s.prefs.favorites.is_empty()
         clear(mut b)
         assert b.s.found.len() == 10 && b.s.favorites == 0
@@ -109,6 +109,36 @@ test "a hidden app is only found by its full name, where it can be brought back"
     }
 }
 
+test "hidden apps are listed in the settings, and come back from there" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        let show = ui.key("settings").child("body").child("hidden").child("show")
+        press(mut b, .Char { ch: ',' }, true)
+        send(mut b, .Activate { id: show })
+        assert b.s.page == .Settings
+        press(mut b, .Escape)
+        // One that was deleted isn't listed.
+        b.s.prefs.hidden = ["/Applications/Gone.app"]
+        for q in ["mail", "notes"] {
+            send(mut b, .Commit { text: q.clone() })
+            choose(mut b, .Hide)
+            clear(mut b)
+        }
+        press(mut b, .Char { ch: ',' }, true)
+        send(mut b, .Activate { id: show })
+        assert b.s.page == .Hidden && hidden_apps(b.s).len() == 2
+        send(mut b, .Activate { id: ui.key("hidden").child("apps").index(0).child("unhide") })
+        assert b.s.page == .Hidden && !hidden(b.s, "/Applications/Mail.app") && hidden(b.s, "/Applications/Notes.app")
+        assert !cue.prefs.load("/me").hidden.contains("/Applications/Mail.app")
+        send(mut b, .Activate { id: ui.key("hidden").child("apps").index(0).child("unhide") })
+        assert hidden_apps(b.s).is_empty()
+        press(mut b, .Escape)
+        assert b.s.page == .Settings && b.s.shown
+        press(mut b, .Escape)
+        assert b.s.page == .Search && b.s.found.len() == 11 && b.s.note.is_empty()
+    }
+}
+
 test "an alias puts its app first, also when the app is hidden" {
     provide { std.sys.MemFs, FakeMac } {
         let b = bench()?
@@ -122,15 +152,41 @@ test "an alias puts its app first, also when the app is hidden" {
         assert name_at(b.s, b.s.selected) == "Terminal"
         send(mut b, .Commit { text: "ma" })
         assert name_at(b.s, 0) == "Terminal" && name_at(b.s, 1) == "Mail"
-        // Only the whole alias counts.
+        // Half of it finds the app too, after the names that start that way.
         press(mut b, .Backspace)
-        assert name_at(b.s, 0) != "Terminal"
+        assert name_at(b.s, 0) == "Mail" && name_at(b.s, 3) == "Terminal"
         send(mut b, .Commit { text: "a" })
         choose(mut b, .Hide)
         clear(mut b)
         send(mut b, .Commit { text: "ma" })
         assert name_at(b.s, 0) == "Terminal"
         assert cue.prefs.load("/me").aliases == [cue.prefs.Alias { name: "Ma", path: "/Applications/Terminal.app" }]
+    }
+}
+
+test "an app shows up while its alias is typed, below names that start that way" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        b.s.prefs.aliases = [cue.prefs.Alias { name: "Téxt", path: "/Applications/Mail.app" }, cue.prefs.Alias { name: "pho", path: "/Applications/Photos.app" }]
+        send(mut b, .Commit { text: "te" })
+        // Above Notes, which only has the letters in the middle.
+        assert b.s.found.len() == 3 && name_at(b.s, 0) == "Terminal" && name_at(b.s, 1) == "Mail" && name_at(b.s, 2) == "Notes"
+        send(mut b, .Commit { text: "xt" })
+        assert b.s.found.len() == 1 && name_at(b.s, 0) == "Mail"
+        // More than the alias is something else.
+        send(mut b, .Commit { text: "s" })
+        assert b.s.found.is_empty()
+        clear(mut b)
+        // Found by its name and its alias, it is there once.
+        send(mut b, .Commit { text: "ph" })
+        assert b.s.found.len() == 1
+        clear(mut b)
+        // A hidden app needs the whole alias.
+        b.s.prefs.hidden = ["/Applications/Mail.app"]
+        send(mut b, .Commit { text: "tex" })
+        assert b.s.found.is_empty()
+        send(mut b, .Commit { text: "t" })
+        assert name_at(b.s, 0) == "Mail"
     }
 }
 

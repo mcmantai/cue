@@ -47,8 +47,8 @@ Cue opens on the last five apps you opened with it, with your favorites above th
 To make the list your own, select an app and press <kbd>⌘</kbd> <kbd>K</kbd>:
 
 - **Add to Favorites** keeps it at the top.
-- **Set alias…** gives it a short name of yours. Typing that name puts the app first.
-- **Hide** takes it out of the list. Type its full name to find it again, and choose Unhide to bring it back.
+- **Set alias…** gives it a short name of yours. The app shows up as you type it, and comes first once you have typed it all.
+- **Hide** takes it out of the list. Hidden apps are listed in the settings, where you can bring them back. Typing an app's full name finds it too.
 
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 
