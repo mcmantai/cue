@@ -5,7 +5,6 @@
   <a href="https://github.com/mcmantai/cue/releases/latest"><img src="https://img.shields.io/github/v/release/mcmantai/cue?style=flat-square&label=release&color=0a84ff" alt="Latest release"></a>
   <a href="https://github.com/mcmantai/cue/releases"><img src="https://img.shields.io/github/downloads/mcmantai/cue/total?style=flat-square&color=0a84ff" alt="Downloads"></a>
   <a href="#install"><img src="https://img.shields.io/badge/macOS-26%2B-black?style=flat-square&logo=apple&logoColor=white" alt="macOS 26 or later"></a>
-  <a href="#install"><img src="https://img.shields.io/badge/Apple%20silicon-arm64-black?style=flat-square" alt="Apple silicon"></a>
   <a href="Package.swift"><img src="https://img.shields.io/badge/Swift-6-f05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/mcmantai/cue?style=flat-square&color=34c759" alt="MIT license"></a>
 </p>
