@@ -16,7 +16,8 @@ pub struct State {
     pub apps: Vec<cue.apps.App> = []
     /// Positions in `apps`, best match first.
     pub found: Vec<u64> = []
-    /// How many of `found`, from the first, are there because they were opened lately.
+    /// How many of `found`, from the first, are favorites, and how many after those were opened lately.
+    pub favorites: u64 = 0
     pub recent: u64 = 0
     pub query: str = ""
     pub selected: u64 = 0
@@ -29,6 +30,11 @@ pub struct State {
     pub running: bool = false
     /// Where the pointer was last seen since the launcher was shown.
     pub pointer: Option<ui.app.Point> = .None
+    /// Where the app is that is getting an alias, or "", and what was typed for it.
+    pub naming: str = ""
+    pub draft: str = ""
+    /// What an action just did, said in the launcher.
+    pub note: str = ""
     /// Whether the launcher is showing, and whether it has had the keyboard since it was shown.
     pub shown: bool = false
     pub had_focus: bool = false
@@ -82,6 +88,9 @@ pub enum Msg {
     StepAction(i64)
     RunAction
     Do(Action)
+    /// Keeps the alias that was typed, or doesn't.
+    SaveAlias
+    LeaveAlias
     Focus(bool)
     /// Something is waiting in the pipe from `src/macos/cue.m`.
     Native
@@ -105,15 +114,15 @@ pub enum Msg {
     Quit
 }
 
-pub fn State.new(home: str) -> State { State { home: home.clone(), list: rows(0, 0, ROW) } }
+pub fn State.new(home: str) -> State { State { home: home.clone(), list: ui.VList.from(1, 0, [], [], ROW, ROW) } }
 
 pub fn dark(s: State) -> bool {
     match s.prefs.theme { .System => s.system_dark, .Light => false, .Dark => true }
 }
 
-priv fn act(mut s: State, a: Action) needs { Mac, std.sys.Fs } {
+priv fn act(mut s: State, a: Action, mut cmds: ui.Cmds<Msg>) needs { Mac, std.sys.Fs } {
     let .Some(i) = target(s) else { return }
-    let app = s.apps[i]
+    let app = s.apps[i].clone()
     match a {
         .Open => { launch(mut s, s.selected); return }
         .Reveal => {
@@ -122,6 +131,14 @@ priv fn act(mut s: State, a: Action) needs { Mac, std.sys.Fs } {
         }
         .CopyPath => Mac.copy(app.path)
         .Quit => Mac.quit_app(app.path)
+        // These change the list, so Cue stays open to show it.
+        .Favorite | .Alias | .Hide => {
+            if a is .Favorite { turn_favorite(mut s, app.path) }
+            else if a is .Hide { turn_hidden(mut s, app) }
+            else { start_naming(mut s, app.path) }
+            cmds.send(.FocusSearch)
+            return
+        }
     }
     hide(mut s)
 }
@@ -138,6 +155,7 @@ pub fn show(mut s: State, mut cmds: ui.Cmds<Msg>) needs { Mac, std.sys.Fs } {
     find_apps(mut s)
     offer(mut s)
     s.query = ""
+    s.note = ""
     s.launch_problem = ""
     refilter(mut s)
     let at: [f32; 2] = [0.0, 0.0]
@@ -154,6 +172,7 @@ pub fn show(mut s: State, mut cmds: ui.Cmds<Msg>) needs { Mac, std.sys.Fs } {
 
 priv fn leave_page(mut s: State) needs { Mac } {
     stop_recording(mut s)
+    stop_naming(mut s)
     s.page = .Search
     s.menu = false
     s.up_to_date = false
@@ -162,7 +181,7 @@ priv fn leave_page(mut s: State) needs { Mac } {
 }
 
 priv fn launch(mut s: State, i: u64) needs { Mac, std.sys.Fs } {
-    if i >= s.found.len() { return }
+    if i >= s.found.len() || !s.naming.is_empty() { return }
     let app = s.apps[s.found[i]]
     if app.path == UPDATE_ROW { s.page = .Update; return }
     s.launch_problem = "Couldn't open ${app.name}."
@@ -189,8 +208,10 @@ priv fn react(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Mac, 
         .Toggle => if s.shown { hide(mut s) } else { show(mut s, mut cmds) }
         .Hide => hide(mut s)
         .Typed(text) => {
-            s.query = text
+            s.note = ""
             s.launch_problem = ""
+            if !s.naming.is_empty() { s.draft = text; return }
+            s.query = text
             refilter(mut s)
         }
         .Step(by) => step(mut s, by)
@@ -211,8 +232,10 @@ priv fn react(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Mac, 
             let n = actions(s).len().to_i64()
             s.action = ((s.action.to_i64() + by + n) % n).to_u64()
         }
-        .RunAction => act(mut s, actions(s)[s.action])
-        .Do(a) => act(mut s, a)
+        .RunAction => act(mut s, actions(s)[s.action], mut cmds)
+        .Do(a) => act(mut s, a, mut cmds)
+        .SaveAlias => if save_alias(mut s) { cmds.send(.FocusSearch) }
+        .LeaveAlias => { stop_naming(mut s); cmds.send(.FocusSearch) }
         .Focus(on) => {
             // Clicking anywhere else puts the launcher away.
             if on { s.had_focus = true } else if s.had_focus { hide(mut s) }
@@ -284,7 +307,7 @@ priv fn react(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Mac, 
             cmds.send(.FocusSearch)
         }
         // A message of its own, so that the field has been drawn by the time it is given the keyboard.
-        .FocusSearch => cmds.focus(ui.key("launcher").child("page").child("top").child("search"))
+        .FocusSearch => cmds.focus(ui.key("launcher").child("page").child("top").child(if s.naming.is_empty() { "search" } else { "alias" }))
         .Rest(time) => if time == s.opened { s.pulsing = false }
         .Theme(t) => { s.prefs.theme = t; save(mut s) }
         .Record => {

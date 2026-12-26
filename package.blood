@@ -1,6 +1,6 @@
 Package {
     name: "cue"
-    version: "0.0.5"
+    version: "0.0.6"
     entry: "cue.main"
     toolchain: "0.0.21"
     deps: [

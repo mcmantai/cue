@@ -35,7 +35,13 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 | <kbd>⌘</kbd> <kbd>,</kbd> | Settings |
 | <kbd>Esc</kbd> | Go back, or close Cue |
 
-Cue opens on the last five apps you opened with it, with all your apps below them. That list stays on your Mac, with your settings.
+Cue opens on the last five apps you opened with it, with your favorites above them and all your apps below. That list stays on your Mac, with your settings.
+
+To make the list your own, select an app and press <kbd>⌘</kbd> <kbd>K</kbd>:
+
+- **Add to Favorites** keeps it at the top.
+- **Set alias…** gives it a short name of yours. Typing that name puts the app first.
+- **Hide** takes it out of the list. Type its full name to find it again, and choose Unhide to bring it back.
 
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 

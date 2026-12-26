@@ -66,6 +66,12 @@ pub fn search(apps: Vec<App>, query: str) -> Vec<u64> {
     out
 }
 
+/// Whether two texts are the same to a search.
+pub fn same(a: str, b: str) -> bool { plain(a.trim()) == plain(b.trim()) }
+
+/// Whether `query` is the app's whole name, or its file's.
+pub fn named(app: App, query: str) -> bool { same(app.name, query) || (!app.file.is_empty() && same(app.file, query)) }
+
 priv fn best(q: str, app: App) -> Option<i64> {
     let named = place(q, app.name)
     if app.file.is_empty() { return named }

@@ -4,6 +4,10 @@ namespace cue.prefs
 @derive(Copy, Eq, std.Json)
 pub enum Theme { System, Light, Dark }
 
+/// A name of the user's own for the app at `path`.
+@derive(Eq, std.Json)
+pub struct Alias { pub name: str, pub path: str }
+
 @derive(Eq, std.Json)
 pub struct Prefs {
     pub hotkey: cue.hotkey.Hotkey = cue.hotkey.Hotkey {}
@@ -14,6 +18,10 @@ pub struct Prefs {
     pub skipped: str = ""
     /// Where the apps last opened with Cue are, the last one first.
     pub recent: Vec<str> = []
+    /// Where the favorites are, in the order they were added, and the apps that are left out of the list.
+    pub favorites: Vec<str> = []
+    pub hidden: Vec<str> = []
+    pub aliases: Vec<Alias> = []
 }
 
 // Named after the bundle, since another program on the Mac may well be called Cue.

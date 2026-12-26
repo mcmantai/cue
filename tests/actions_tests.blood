@@ -7,13 +7,13 @@ test "⌘K offers actions for the selected app, and Quit only while it runs" {
         send(mut b, .Commit { text: "calendar" })
         let before = height(b.s)
         press(mut b, .Char { ch: 'k' }, true)
-        assert b.s.menu && actions(b.s) == [.Open, .Reveal, .CopyPath]
+        assert b.s.menu && actions(b.s) == [.Open, .Reveal, .CopyPath, .Favorite, .Alias, .Hide]
         assert height(b.s) > before
         press(mut b, .Down)
         assert b.s.action == 1 && b.s.selected == 0
         press(mut b, .Up)
         press(mut b, .Up)
-        assert b.s.action == 2
+        assert b.s.action == 5
         // Esc closes the menu, not the launcher, and typing goes on where it was.
         press(mut b, .Escape)
         assert !b.s.menu && b.s.shown && height(b.s) == before
@@ -21,7 +21,7 @@ test "⌘K offers actions for the selected app, and Quit only while it runs" {
         send(mut b, .Commit { text: "mail" })
         assert b.s.query == "mail"
         press(mut b, .Char { ch: 'k' }, true)
-        assert actions(b.s) == [.Open, .Reveal, .CopyPath, .Quit]
+        assert actions(b.s) == [.Open, .Reveal, .CopyPath, .Favorite, .Alias, .Hide, .Quit]
         press(mut b, .Char { ch: 'k' }, true)
         assert !b.s.menu && b.s.shown
     }
