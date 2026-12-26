@@ -6,5 +6,8 @@ enum {
     EV_UPDATE_CHECKED = 7, EV_UPDATE_FAILED = 8, EV_UPDATE_INSTALLED = 9,
 };
 
+// What the released Cue is called by macOS. Cue Dev, which build.sh makes, has another identifier.
+#define BUNDLE_ID @"app.cue.launcher"
+
 // From any thread.
 void cue_post(uint8_t event);

@@ -6,7 +6,6 @@
 
 static NSString *const LATEST = @"https://api.github.com/repos/mcmantai/cue/releases/latest";
 static NSString *const DOWNLOADS = @"https://github.com/mcmantai/cue/releases/download/";
-static NSString *const BUNDLE_ID = @"app.cue.launcher";
 static const NSTimeInterval DAY = 24 * 60 * 60;
 
 // Why the last check or install failed. Mirrored in src/macos/native.blood.

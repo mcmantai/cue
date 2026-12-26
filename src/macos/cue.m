@@ -62,6 +62,10 @@ void cue_prepare(void) {
             && [event paramDescriptorForKeyword:keyAEPropData].enumCodeValue == keyAELaunchedAsLogInItem;
     }];
 }
+
+// 1 for every copy but the released Cue, so that none of them touches its settings.
+int32_t cue_dev(void) { return [NSBundle.mainBundle.bundleIdentifier isEqualToString:BUNDLE_ID] ? 0 : 1; }
+
 // 1 when macOS was asked for less transparency.
 int32_t cue_opaque(void) { return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency ? 1 : 0; }
 

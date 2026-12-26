@@ -49,7 +49,8 @@ priv fn dress(s: State, mut told: Told, mut w: ui.Window) needs { ui.WindowHost 
 /// Runs until the user quits. 2 when the window can't be made.
 pub fn run(home: str, settings: bool) -> u8 needs { Mac, std.sys.Fs, ui.WindowHost } {
     let s = State.new(home)
-    s.prefs = cue.prefs.load(home)
+    s.dev = Mac.dev() == 1
+    s.prefs = cue.prefs.load(home, s.dev)
     s.system_dark = Mac.system_dark() == 1
     name_hotkey(mut s)
     let fd = Mac.events_fd()
