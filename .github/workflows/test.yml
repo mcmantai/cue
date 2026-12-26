@@ -1,17 +1,15 @@
 name: Test
 
+# Not on main: it is protected, so only what passed here in a pull request gets there.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  # A newer push to a pull request replaces its run. Every push to main is tested to the end, since a
-  # cancelled run would show as failing on the badge.
-  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  # A newer push to a pull request replaces its run.
+  group: test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
