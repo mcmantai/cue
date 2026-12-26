@@ -1,6 +1,6 @@
 # Push a tag such as v0.0.0 to draft a release of that version, signed and notarized by Apple.
 # Nobody else can see the draft until you publish it on GitHub.
-# The version is in package.blood, src/ui/settings.blood and app/Info.plist, and the tag has to match all three.
+# The version is in app/Info.plist, and the tag has to match it.
 #
 # Needs these Actions secrets:
 #   MACOS_CERTIFICATE           a Developer ID Application certificate with its key, as a base64 encoded .p12
@@ -19,19 +19,16 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Check the tag matches the version everywhere
+      - name: Check the tag matches the version
         run: |
-          V="${GITHUB_REF_NAME#v}"
-          grep -qF "version: \"$V\"" package.blood
-          grep -qF "VERSION: str = \"$V\"" src/ui/settings.blood
-          test "$(plutil -extract CFBundleShortVersionString raw app/Info.plist)" = "$V"
+          test "$(plutil -extract CFBundleShortVersionString raw app/Info.plist)" = "${GITHUB_REF_NAME#v}"
 
       - name: Check the secrets are set
         env:
@@ -46,10 +43,7 @@ jobs:
           done
           test -z "${MISSING:-}"
 
-      - run: .github/install-blood.sh
-      - run: blood pkg fetch && git diff --exit-code package.lock
-      - run: blood check
-      - run: blood test
+      - run: swift test
 
       - name: Import the signing certificate
         env:

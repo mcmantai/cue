@@ -1,0 +1,112 @@
+import CoreGraphics
+
+/// What the window is showing.
+public enum Page: Sendable { case search, settings, update, notes, hidden }
+
+public enum Message: Sendable {
+    /// The shortcut was pressed.
+    case toggle
+    case hide
+    case typed(String)
+    case step(Int)
+    /// The list was scrolled this far down.
+    case scrolled(CGFloat)
+    case launch(Int)
+    case launchSelected
+    /// The pointer is over a result, or over an action, at this place in the window.
+    case point(Int, CGPoint)
+    case pointAction(Int, CGPoint)
+    /// Opens or closes the actions for the selected app.
+    case actions
+    case stepAction(Int)
+    case runAction
+    case act(Action)
+    /// Keeps the alias that was typed, or doesn't.
+    case saveAlias
+    case leaveAlias
+    case focus(Bool)
+    case openSettings
+    /// To the search, from another page.
+    case back
+    case openUpdate
+    /// To what is new in this version.
+    case openNotes
+    /// To the hidden apps, and one of them back to the list.
+    case openHidden
+    case unhide(Int)
+    case checkNow
+    case watchUpdates
+    case update
+    case notNow
+    /// The Q has pulsed long enough since the launcher was shown for this time.
+    case rest(Int)
+    case theme(Theme)
+    case record
+    case login
+    case loginSettings
+    case quit
+
+    // From macOS.
+    case themeChanged
+    case reopen
+    case recorded(Hotkey)
+    case recordCancelled
+    case openFailed
+    /// GitHub answered with its newest version and what that says is new.
+    case updateChecked(version: String, notes: String)
+    case updateFailed(Why)
+    case updateInstalled
+    /// What the release of this version says, "" when it isn't released, or nil when GitHub couldn't be asked.
+    case notes(String?)
+}
+
+public enum Key: Equatable, Sendable { case down, up, pageDown, pageUp, enter, escape, char(Character) }
+
+extension Launcher {
+    /// What a key does on the page that is showing, or nil when it is for typing.
+    public func message(for key: Key, _ mods: Mods = []) -> Message? {
+        // What closes a window, or hides an app, puts Cue away on every page.
+        if mods == .cmd && (key == .char("w") || key == .char("h")) { return .hide }
+        switch page {
+        case .search:
+            if menu { return menuMessage(key, mods) }
+            if !naming.isEmpty {
+                switch (key, mods) {
+                case (.escape, []): return .leaveAlias
+                case (.enter, []): return .saveAlias
+                default: return nil
+                }
+            }
+            switch (key, mods) {
+            case (.escape, []): return .hide
+            case (.char(","), .cmd): return .openSettings
+            case (.char("k"), .cmd): return .actions
+            case (.char("c"), [.cmd, .shift]): return .act(.copyPath)
+            case (.down, []): return .step(1)
+            case (.up, []): return .step(-1)
+            case (.pageDown, []): return .step(inSight)
+            case (.pageUp, []): return .step(-inSight)
+            case (.enter, []): return .launchSelected
+            case (.enter, .cmd): return .act(.reveal)
+            default: return nil
+            }
+        case .settings: return (key == .escape && mods == []) || (key == .char(",") && mods == .cmd) ? .back : nil
+        case .update:
+            if key == .escape && mods == [] { return work == .installing ? .back : .notNow }
+            return key == .enter && mods == [] && work != .installing ? .update : nil
+        case .notes, .hidden: return key == .escape && mods == [] ? .openSettings : nil
+        }
+    }
+
+    private func menuMessage(_ key: Key, _ mods: Mods) -> Message? {
+        switch (key, mods) {
+        case (.escape, []), (.char("k"), .cmd): .actions
+        case (.down, []): .stepAction(1)
+        case (.up, []): .stepAction(-1)
+        case (.enter, []): .runAction
+        case (.enter, .cmd): .act(.reveal)
+        case (.char("c"), [.cmd, .shift]): .act(.copyPath)
+        default: nil
+        }
+    }
+}

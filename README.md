@@ -1,10 +1,12 @@
 <p align="center"><img src="docs/icon.png" width="128" alt=""></p>
 <h1 align="center">Cue</h1>
-<p align="center">A small, fast app launcher for macOS, written in <a href="https://blood-lang.org">Blood</a>.</p>
+<p align="center">A small, fast app launcher for macOS, written in Swift and AppKit.</p>
 <p align="center">
-  <a href="https://github.com/mcmantai/cue/releases/latest"><img src="https://img.shields.io/github/v/release/mcmantai/cue" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/macOS-15%2B%20%C2%B7%20Apple%20silicon-black?logo=apple" alt="macOS 15 or later, Apple silicon">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/mcmantai/cue" alt="MIT license"></a>
+  <a href="https://github.com/mcmantai/cue/releases/latest"><img src="https://img.shields.io/github/v/release/mcmantai/cue?style=flat-square&label=release&color=0a84ff" alt="Latest release"></a>
+  <a href="https://github.com/mcmantai/cue/releases"><img src="https://img.shields.io/github/downloads/mcmantai/cue/total?style=flat-square&color=0a84ff" alt="Downloads"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple&logoColor=white" alt="macOS 15 or later"></a>
+  <a href="Package.swift"><img src="https://img.shields.io/badge/Swift-6-f05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/mcmantai/cue?style=flat-square&color=34c759" alt="MIT license"></a>
 </p>
 
 <p align="center">
@@ -52,7 +54,7 @@ To make the list your own, select an app and press <kbd>⌘</kbd> <kbd>K</kbd>:
 
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 
-The window is frosted glass, so your desktop shows through. If Reduce transparency is on in System Settings, Cue stays solid.
+The window is frosted glass, or Liquid Glass on macOS 26, so your desktop shows through. If Reduce transparency is on in System Settings, Cue stays solid.
 
 Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
 

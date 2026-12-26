@@ -1,0 +1,62 @@
+import Foundation
+
+public enum Theme: String, Codable, CaseIterable, Sendable { case system = "System", light = "Light", dark = "Dark" }
+
+/// A name of the user's own for the app at `path`.
+public struct Alias: Codable, Equatable, Sendable {
+    public var name: String
+    public var path: String
+}
+
+/// What the user has chosen, in one file. Launch at login isn't here: macOS keeps that itself.
+/// The file is the one that the versions written in Blood used.
+public struct Prefs: Codable, Equatable, Sendable {
+    public var hotkey = Hotkey()
+    public var theme = Theme.system
+    /// Whether to look for new versions of Cue once a day.
+    public var updates = true
+    /// The version the user said "Not now" to.
+    public var skipped = ""
+    /// Where the apps last opened with Cue are, the last one first.
+    public var recent: [String] = []
+    /// Where the favorites are, in the order they were added, and the apps that are left out of the list.
+    public var favorites: [String] = []
+    public var hidden: [String] = []
+    public var aliases: [Alias] = []
+
+    /// What Cue starts with. Cue Dev has another shortcut, so that both can run at once.
+    public init(dev: Bool = false) { if dev { hotkey.mods = [.ctrl, .opt] } }
+
+    /// A setting that an older version didn't have yet gets its default.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hotkey = try c.decodeIfPresent(Hotkey.self, forKey: .hotkey) ?? hotkey
+        theme = try c.decodeIfPresent(Theme.self, forKey: .theme) ?? theme
+        updates = try c.decodeIfPresent(Bool.self, forKey: .updates) ?? updates
+        skipped = try c.decodeIfPresent(String.self, forKey: .skipped) ?? skipped
+        recent = try c.decodeIfPresent([String].self, forKey: .recent) ?? recent
+        favorites = try c.decodeIfPresent([String].self, forKey: .favorites) ?? favorites
+        hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? hidden
+        aliases = try c.decodeIfPresent([Alias].self, forKey: .aliases) ?? aliases
+    }
+
+    // Named after the bundle, since another program on the Mac may well be called Cue.
+    // Cue Dev has a folder of its own, so that trying things out leaves the user's settings alone.
+    private static func folder(_ home: String, _ dev: Bool) -> String { "\(home)/Library/Application Support/app.cue.launcher\(dev ? ".dev" : "")" }
+
+    /// What was saved, or the defaults. A file that can't be read is set aside, not overwritten.
+    public static func load(home: String, dev: Bool = false, files: Files) -> Prefs {
+        guard let data = files.read("\(folder(home, dev))/settings.json") else { return Prefs(dev: dev) }
+        if let p = try? JSONDecoder().decode(Prefs.self, from: data), p.hotkey.usable { return p }
+        _ = files.write(data, to: "\(folder(home, dev))/settings.unreadable.json")
+        return Prefs(dev: dev)
+    }
+
+    /// False when it couldn't be written.
+    public func save(home: String, dev: Bool = false, files: Files) -> Bool {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        guard let data = try? encoder.encode(self) else { return false }
+        return files.write(data, to: "\(Self.folder(home, dev))/settings.json")
+    }
+}

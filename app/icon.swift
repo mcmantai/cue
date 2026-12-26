@@ -15,7 +15,7 @@ func draw(_ px: Int, _ name: String, dev: Bool, into set: String) {
     c.addPath(CGPath(roundedRect: tile.insetBy(dx: edge, dy: edge), cornerWidth: 186 - edge, cornerHeight: 186 - edge, transform: nil))
     c.setFillColor(dev ? CGColor(srgbRed: 1, green: 0.62, blue: 0.04, alpha: 1) : CGColor(gray: 1, alpha: 1)); c.fillPath()
 
-    // The Q: a ring, and a tail that crosses it. Matches `mark` in src/ui/update.blood.
+    // The Q: a ring, and a tail that crosses it. Matches `Mark` in Sources/CueApp/Views/Pieces.swift.
     // The smallest sizes get a longer tail and a smaller ring, or it reads as an "a".
     let tiny = px <= 32
     let mid = tiny ? CGPoint(x: 470, y: 554) : CGPoint(x: 496, y: 528)
