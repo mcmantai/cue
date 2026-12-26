@@ -14,7 +14,7 @@
   </picture>
 </p>
 
-Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere, type part of an app's name, and press <kbd>Return</kbd>. Any part of the name works: `studio` finds Visual Studio Code.
+Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere, type part of an app's name, and press <kbd>Return</kbd>. Any part of the name works: `studio` finds Visual Studio Code. So do its initials, `vsc`. Accents don't matter: `cafe` finds Café.
 
 ## Install
 

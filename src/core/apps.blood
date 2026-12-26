@@ -45,15 +45,17 @@ pub fn sort(mut apps: Vec<App>) { apps.sort_by { a, b => std.text.cmp(std.text.l
 /// Where in the name the match is, best first.
 priv const STARTS: i64 = 0
 priv const WORD: i64 = 1
-priv const INSIDE: i64 = 2
+priv const INITIALS: i64 = 2
+priv const INSIDE: i64 = 3
 
 @derive(Copy)
 priv struct Hit { index: u64, place: i64, len: u64 }
 
 /// The apps to show for `query`, best first, as positions in `apps`. All of them when it is blank.
-/// A name matches when it holds what was typed, letters together and in order.
+/// A name matches when it holds what was typed, letters together and in order, or when its words start
+/// with those letters, as in "vsc" for Visual Studio Code. Accents make no difference.
 pub fn search(apps: Vec<App>, query: str) -> Vec<u64> {
-    let q = std.text.lower(query.trim())
+    let q = plain(query.trim())
     let hits: Vec<Hit> = []
     for i in 0..apps.len() {
         if best(q, apps[i]) is .Some(p) { hits.push(Hit { index: i, place: p, len: apps[i].name.len() }) }
@@ -73,16 +75,90 @@ priv fn best(q: str, app: App) -> Option<i64> {
 }
 
 priv fn place(q: str, name: str) -> Option<i64> {
-    let low = std.text.lower(name)
+    let low = plain(name)
     if low.starts_with(q) { return .Some(STARTS) }
-    if !low.contains(q) { return .None }
     let b: [u8] = name
+    let initials = first(low)
     // A capital starts a word too, as in FaceTime.
     for i in 1..name.len() {
         let begins = (letter(b[i]) && !letter(b[i - 1])) || (upper(b[i]) && !upper(b[i - 1]))
-        if begins && std.text.lower(name[i..name.len()]).starts_with(q) { return .Some(WORD) }
+        if !begins { continue }
+        let rest = plain(name[i..name.len()])
+        if rest.starts_with(q) { return .Some(WORD) }
+        initials.push(first(rest))
     }
-    .Some(INSIDE)
+    if initials.starts_with(q) { return .Some(INITIALS) }
+    if low.contains(q) { .Some(INSIDE) } else { .None }
+}
+
+/// The first character, or "" when there is none.
+priv fn first(text: str) -> str {
+    if text.is_empty() { return "" }
+    text[0..std.text.decode_char(text, 0).len].clone()
+}
+
+/// Letters with an accent, each line after the letter it is without one.
+priv const ACCENTED: [str; 38] = [
+    "aàáâãäåāăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ"
+    "bḃḅḇ"
+    "cçćĉċčḉ"
+    "dďḋḍḏḑḓđ"
+    "eèéêëēĕėęěȅȇȩḕḗḙḛḝẹẻẽếềểễệ"
+    "fḟ"
+    "gĝğġģǧǵḡ"
+    "hĥȟḣḥḧḩḫẖħ"
+    "iìíîïĩīĭįǐȉȋḭḯỉịı"
+    "jĵǰ"
+    "kķǩḱḳḵ"
+    "lĺļľḷḹḻḽł"
+    "mḿṁṃ"
+    "nñńņňǹṅṇṉṋ"
+    "oòóôõöōŏőơǒǫǭȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợøǿ"
+    "pṕṗ"
+    "rŕŗřȑȓṙṛṝṟ"
+    "sśŝşšșṡṣṥṧṩ"
+    "tţťțṫṭṯṱẗŧ"
+    "uùúûüũūŭůűųưǔǖǘǚǜȕȗṳṵṷṹṻụủứừửữự"
+    "vṽṿ"
+    "wŵẁẃẅẇẉẘ"
+    "xẋẍ"
+    "yýÿŷȳẏẙỳỵỷỹ"
+    "zźżžẑẓẕ"
+    "αά"
+    "εέ"
+    "ηή"
+    "ιΐίϊ"
+    "οό"
+    "υΰϋύ"
+    "ωώ"
+    "гѓ"
+    "еѐё"
+    "ийѝ"
+    "кќ"
+    "уў"
+    "ії"
+]
+
+/// `text` as it is compared: in lower case, without accents.
+priv fn plain(text: str) -> str {
+    let low = std.text.lower(text)
+    let b: [u8] = low
+    let ascii = for c in b { if c >= 128 { break false } } else { true }
+    if ascii { return low }
+    let out = ""
+    for c in low.chars() {
+        // An accent can also be a character of its own, after its letter.
+        if c >= 0x300 && c <= 0x36f { continue }
+        std.text.push_char(mut out, if c < 128 { c } else { bare(c) })
+    }
+    out
+}
+
+priv fn bare(c: std.text.Char) -> std.text.Char {
+    for line in ACCENTED {
+        for x in line.chars() { if x == c { return std.text.decode_char(line, 0).c } }
+    }
+    c
 }
 
 priv fn upper(c: u8) -> bool { c >= 65 && c <= 90 }
