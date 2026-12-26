@@ -1,0 +1,122 @@
+/// What the user has made of an app: a favorite, hidden, or found by a name of their own.
+namespace cue
+
+/// The most characters in an alias, so that it leaves room for the app's name.
+priv const LONGEST: u64 = 20
+
+pub fn favorite(s: State, path: str) -> bool { s.prefs.favorites.contains(path) }
+
+pub fn hidden(s: State, path: str) -> bool { s.prefs.hidden.contains(path) }
+
+/// The positions in `apps` of the hidden apps that are still there.
+pub fn hidden_apps(s: State) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..s.apps.len() { if hidden(s, s.apps[i].path) { out.push(i) } }
+    out
+}
+
+/// Brings back app `i`, from the page that lists the hidden ones.
+priv fn unhide(mut s: State, i: u64) needs { std.sys.Fs } {
+    if i >= s.apps.len() { return }
+    s.prefs.hidden = without(s.prefs.hidden, s.apps[i].path)
+    save(mut s)
+    s.note = ""
+    refilter(mut s)
+}
+
+/// The app's alias, or "".
+pub fn alias(s: State, path: str) -> str {
+    for a in s.prefs.aliases { if a.path == path { return a.name.clone() } }
+    ""
+}
+
+/// The position in `apps` of the app at `path`, if it is still there.
+pub fn find(s: State, path: str) -> Option<u64> {
+    for i in 0..s.apps.len() { if s.apps[i].path == path { return .Some(i) } }
+    .None
+}
+
+priv fn without(paths: Vec<str>, path: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for p in paths { if p != path { out.push(p.clone()) } }
+    out
+}
+
+/// Saves the choice and says what it did, or that it couldn't be saved.
+priv fn settle(mut s: State, note: str) needs { std.sys.Fs } {
+    save(mut s)
+    s.note = note.clone()
+    s.launch_problem = s.save_problem.clone()
+}
+
+priv fn turn_favorite(mut s: State, path: str) needs { std.sys.Fs } {
+    let on = favorite(s, path)
+    let paths = without(s.prefs.favorites, path)
+    if !on { paths.push(path.clone()) }
+    s.prefs.favorites = paths
+    settle(mut s, if on { "Removed from Favorites" } else { "Added to Favorites" })
+    refilter(mut s)
+    select(mut s, path)
+}
+
+/// A hidden app stops being a favorite. Its alias still finds it, as its full name does.
+priv fn turn_hidden(mut s: State, app: cue.apps.App) needs { std.sys.Fs } {
+    let on = hidden(s, app.path)
+    let paths = without(s.prefs.hidden, app.path)
+    if !on {
+        paths.push(app.path.clone())
+        s.prefs.favorites = without(s.prefs.favorites, app.path)
+    }
+    s.prefs.hidden = paths
+    settle(mut s, if on { "${app.name} is back in the list" } else { "${app.name} is hidden. You can bring it back in Settings." })
+    refilter(mut s)
+    if on { select(mut s, app.path) }
+}
+
+/// Turns the search field into the place to type the app's alias.
+priv fn start_naming(mut s: State, path: str) {
+    s.naming = path.clone()
+    s.draft = alias(s, path)
+    s.note = ""
+    s.launch_problem = ""
+    refilter(mut s)
+}
+
+/// Back to the search, with the app selected.
+priv fn stop_naming(mut s: State) {
+    if s.naming.is_empty() { return }
+    let path = s.naming.clone()
+    s.naming = ""
+    s.draft = ""
+    s.launch_problem = ""
+    refilter(mut s)
+    select(mut s, path)
+}
+
+/// Gives the app the alias that was typed, or takes its alias away when nothing was. An alias belongs to one app.
+/// False when it can't be used, which is then said.
+priv fn save_alias(mut s: State) -> bool needs { std.sys.Fs } {
+    let path = s.naming.clone()
+    let name = s.draft.trim().clone()
+    let had = !alias(s, path).is_empty()
+    let long: u64 = 0
+    for _ in name.chars() { long += 1 }
+    if long > LONGEST { s.launch_problem = "An alias can have up to $LONGEST characters."; return false }
+    let aliases: Vec<cue.prefs.Alias> = []
+    for a in s.prefs.aliases {
+        if a.path == path { continue }
+        if !name.is_empty() && cue.apps.same(a.name, name) {
+            if find(s, a.path) is .Some(i) { s.launch_problem = "“$name” already opens ${s.apps[i].name}."; return false }
+            // Its app is gone, so the alias is free.
+            continue
+        }
+        aliases.push(a.clone())
+    }
+    if !name.is_empty() { aliases.push(cue.prefs.Alias { name: name.clone(), path: path.clone() }) }
+    s.prefs.aliases = aliases
+    s.query = ""
+    stop_naming(mut s)
+    let app = if find(s, path) is .Some(i) { s.apps[i].name.clone() } else { "it" }
+    if !name.is_empty() { settle(mut s, "“$name” now opens $app") } else if had { settle(mut s, "Alias removed") }
+    true
+}

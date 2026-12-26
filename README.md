@@ -35,7 +35,20 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 | <kbd>⌘</kbd> <kbd>,</kbd> | Settings |
 | <kbd>Esc</kbd> | Go back, or close Cue |
 
-Cue opens on the last five apps you opened with it, with all your apps below them. That list stays on your Mac, with your settings.
+Cue opens on the last five apps you opened with it, with your favorites above them and all your apps below. That list stays on your Mac, with your settings.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/favorites-dark.png">
+    <img src="docs/favorites-light.png" width="726" alt="Cue as it opens, with favorites above the recent apps and the alias “code” beside Visual Studio Code">
+  </picture>
+</p>
+
+To make the list your own, select an app and press <kbd>⌘</kbd> <kbd>K</kbd>:
+
+- **Add to Favorites** keeps it at the top.
+- **Set alias…** gives it a short name of yours. The app shows up as you type it, and comes first once you have typed it all.
+- **Hide** takes it out of the list. Hidden apps are listed in the settings, where you can bring them back. Typing an app's full name finds it too.
 
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 

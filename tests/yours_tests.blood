@@ -1,0 +1,250 @@
+/// Favorites, hidden apps and aliases.
+namespace cue
+
+/// Chooses an action for the selected app, as a user would.
+fn choose(mut b: Bench, a: Action) needs { Mac, std.sys.Fs } {
+    press(mut b, .Char { ch: 'k' }, true)
+    let all = actions(b.s)
+    for n in 0..all.len() { if all[n] == a { for _ in 0..n { press(mut b, .Down) }; press(mut b, .Enter); return } }
+    assert false
+}
+
+fn clear(mut b: Bench) needs { Mac, std.sys.Fs } { while !b.s.query.is_empty() { press(mut b, .Backspace) } }
+
+fn reopen(mut b: Bench) needs { Mac, std.sys.Fs } {
+    press(mut b, .Hotkey { id: HOTKEY })
+    press(mut b, .Hotkey { id: HOTKEY })
+}
+
+test "favorites come first, in the order they were added, and not among the recent apps" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        for q in ["safari", "mail"] {
+            send(mut b, .Commit { text: q.clone() })
+            press(mut b, .Enter)
+            press(mut b, .Hotkey { id: HOTKEY })
+        }
+        // Mail, Safari, then the rest.
+        press(mut b, .Down)
+        choose(mut b, .Favorite)
+        assert b.s.shown && !b.s.menu && b.s.note == "Added to Favorites"
+        assert b.s.favorites == 1 && b.s.recent == 1 && b.s.found.len() == 11
+        assert name_at(b.s, 0) == "Safari" && name_at(b.s, 1) == "Mail" && b.s.selected == 0
+        assert part(b.s, 0) == "Favorites" && part(b.s, 1) == "Recent" && part(b.s, 2) == "All apps"
+        // The search has the keyboard again.
+        send(mut b, .Commit { text: "notes" })
+        assert b.s.query == "notes" && b.s.note.is_empty()
+        choose(mut b, .Favorite)
+        reopen(mut b)
+        assert b.s.favorites == 2 && name_at(b.s, 0) == "Safari" && name_at(b.s, 1) == "Notes"
+        assert cue.prefs.load("/me").favorites == ["/Applications/Safari.app", "/Applications/Notes.app"]
+        choose(mut b, .Favorite)
+        assert b.s.favorites == 1 && b.s.note == "Removed from Favorites"
+        // Back among the recent apps, still selected.
+        assert name_at(b.s, b.s.selected) == "Safari" && b.s.selected == 2
+    }
+}
+
+test "opening favorites leaves room for five recent apps" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        send(mut b, .Commit { text: "safari" })
+        choose(mut b, .Favorite)
+        reopen(mut b)
+        for q in ["notes", "music", "photos", "preview", "terminal", "maps", "safari"] {
+            send(mut b, .Commit { text: q.clone() })
+            press(mut b, .Enter)
+            press(mut b, .Hotkey { id: HOTKEY })
+        }
+        assert b.s.favorites == 1 && b.s.recent == 5
+        assert name_at(b.s, 1) == "Maps" && name_at(b.s, 5) == "Music"
+        assert height(b.s) == HEIGHT
+    }
+}
+
+test "with three parts, the list scrolls to its end and back, and clicks land on the right app" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        b.s.prefs.favorites = ["/Applications/Safari.app", "/Applications/Gone.app"]
+        b.s.prefs.recent = ["/Applications/Mail.app"]
+        refilter(mut b.s)
+        assert b.s.favorites == 1 && b.s.recent == 1
+        b.w.invalidate()
+        redraw(mut b)
+        press(mut b, .Up)
+        assert b.s.selected == 10
+        assert b.s.list.offset() == ui.engine.units(ROW * 11.0 + HEAD * 3.0 - ROW * 8.0)
+        press(mut b, .Down)
+        assert b.s.list.offset() == 0
+        // Under the third line.
+        let y: f32 = TOP + 9.0 + HEAD * 3.0 + ROW * 2.5
+        send(mut b, .Move { x: 200.0, y })
+        send(mut b, .Down { x: 200.0, y })
+        send(mut b, .Up { x: 200.0, y })
+        assert b.s.launch_problem == "Couldn't open Calendar."
+    }
+}
+
+test "a hidden app is only found by its full name, where it can be brought back" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        send(mut b, .Commit { text: "mail" })
+        choose(mut b, .Favorite)
+        choose(mut b, .Hide)
+        assert b.s.shown && b.s.note == "Mail is hidden. You can bring it back in Settings."
+        assert b.s.prefs.favorites.is_empty()
+        clear(mut b)
+        assert b.s.found.len() == 10 && b.s.favorites == 0
+        send(mut b, .Commit { text: "mai" })
+        assert b.s.found.is_empty()
+        send(mut b, .Commit { text: "l" })
+        assert name_at(b.s, 0) == "Mail"
+        press(mut b, .Char { ch: 'k' }, true)
+        assert actions(b.s) == [.Open, .Reveal, .CopyPath, .Alias, .Hide, .Quit]
+        press(mut b, .Escape)
+        choose(mut b, .Hide)
+        assert b.s.note == "Mail is back in the list"
+        reopen(mut b)
+        assert b.s.found.len() == 11 && cue.prefs.load("/me").hidden.is_empty()
+    }
+}
+
+test "hidden apps are listed in the settings, and come back from there" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        let show = ui.key("settings").child("body").child("hidden").child("show")
+        press(mut b, .Char { ch: ',' }, true)
+        send(mut b, .Activate { id: show })
+        assert b.s.page == .Settings
+        press(mut b, .Escape)
+        // One that was deleted isn't listed.
+        b.s.prefs.hidden = ["/Applications/Gone.app"]
+        for q in ["mail", "notes"] {
+            send(mut b, .Commit { text: q.clone() })
+            choose(mut b, .Hide)
+            clear(mut b)
+        }
+        press(mut b, .Char { ch: ',' }, true)
+        send(mut b, .Activate { id: show })
+        assert b.s.page == .Hidden && hidden_apps(b.s).len() == 2
+        send(mut b, .Activate { id: ui.key("hidden").child("apps").index(0).child("unhide") })
+        assert b.s.page == .Hidden && !hidden(b.s, "/Applications/Mail.app") && hidden(b.s, "/Applications/Notes.app")
+        assert !cue.prefs.load("/me").hidden.contains("/Applications/Mail.app")
+        send(mut b, .Activate { id: ui.key("hidden").child("apps").index(0).child("unhide") })
+        assert hidden_apps(b.s).is_empty()
+        press(mut b, .Escape)
+        assert b.s.page == .Settings && b.s.shown
+        press(mut b, .Escape)
+        assert b.s.page == .Search && b.s.found.len() == 11 && b.s.note.is_empty()
+    }
+}
+
+test "an alias puts its app first, also when the app is hidden" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        send(mut b, .Commit { text: "terminal" })
+        choose(mut b, .Alias)
+        assert b.s.shown && b.s.naming == "/Applications/Terminal.app" && b.s.found.len() == 1
+        send(mut b, .Commit { text: " Ma " })
+        assert b.s.draft == " Ma " && b.s.query == "terminal"
+        press(mut b, .Enter)
+        assert b.s.naming.is_empty() && b.s.query.is_empty() && b.s.note == "“Ma” now opens Terminal"
+        assert name_at(b.s, b.s.selected) == "Terminal"
+        send(mut b, .Commit { text: "ma" })
+        assert name_at(b.s, 0) == "Terminal" && name_at(b.s, 1) == "Mail"
+        // Half of it finds the app too, after the names that start that way.
+        press(mut b, .Backspace)
+        assert name_at(b.s, 0) == "Mail" && name_at(b.s, 3) == "Terminal"
+        send(mut b, .Commit { text: "a" })
+        choose(mut b, .Hide)
+        clear(mut b)
+        send(mut b, .Commit { text: "ma" })
+        assert name_at(b.s, 0) == "Terminal"
+        assert cue.prefs.load("/me").aliases == [cue.prefs.Alias { name: "Ma", path: "/Applications/Terminal.app" }]
+    }
+}
+
+test "an app shows up while its alias is typed, below names that start that way" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        b.s.prefs.aliases = [cue.prefs.Alias { name: "Téxt", path: "/Applications/Mail.app" }, cue.prefs.Alias { name: "pho", path: "/Applications/Photos.app" }]
+        send(mut b, .Commit { text: "te" })
+        // Above Notes, which only has the letters in the middle.
+        assert b.s.found.len() == 3 && name_at(b.s, 0) == "Terminal" && name_at(b.s, 1) == "Mail" && name_at(b.s, 2) == "Notes"
+        send(mut b, .Commit { text: "xt" })
+        assert b.s.found.len() == 1 && name_at(b.s, 0) == "Mail"
+        // More than the alias is something else.
+        send(mut b, .Commit { text: "s" })
+        assert b.s.found.is_empty()
+        clear(mut b)
+        // Found by its name and its alias, it is there once.
+        send(mut b, .Commit { text: "ph" })
+        assert b.s.found.len() == 1
+        clear(mut b)
+        // A hidden app needs the whole alias.
+        b.s.prefs.hidden = ["/Applications/Mail.app"]
+        send(mut b, .Commit { text: "tex" })
+        assert b.s.found.is_empty()
+        send(mut b, .Commit { text: "t" })
+        assert name_at(b.s, 0) == "Mail"
+    }
+}
+
+test "an alias belongs to one app, and saving nothing takes it away" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        b.s.prefs.aliases = [cue.prefs.Alias { name: "x", path: "/Applications/Mail.app" }, cue.prefs.Alias { name: "y", path: "/Applications/Gone.app" }]
+        send(mut b, .Commit { text: "notes" })
+        choose(mut b, .Alias)
+        send(mut b, .Commit { text: "X" })
+        press(mut b, .Enter)
+        assert !b.s.naming.is_empty() && b.s.launch_problem == "“X” already opens Mail."
+        press(mut b, .Backspace)
+        assert b.s.launch_problem.is_empty()
+        // The app that had this one is gone.
+        send(mut b, .Commit { text: "y" })
+        press(mut b, .Enter)
+        assert alias(b.s, "/Applications/Notes.app") == "y" && b.s.prefs.aliases.len() == 2
+        choose(mut b, .Alias)
+        assert b.s.draft == "y"
+        press(mut b, .Backspace)
+        press(mut b, .Enter)
+        assert b.s.note == "Alias removed" && alias(b.s, "/Applications/Notes.app").is_empty()
+        choose(mut b, .Alias)
+        send(mut b, .Commit { text: "abcdefghijklmnopqrstu" })
+        press(mut b, .Enter)
+        assert b.s.launch_problem == "An alias can have up to 20 characters."
+    }
+}
+
+test "Escape leaves the alias as it was, and hiding Cue does too" {
+    provide { std.sys.MemFs, FakeMac } {
+        let b = bench()?
+        send(mut b, .Commit { text: "notes" })
+        choose(mut b, .Alias)
+        send(mut b, .Commit { text: "n" })
+        press(mut b, .Escape)
+        assert b.s.shown && b.s.naming.is_empty() && b.s.query == "notes" && b.s.prefs.aliases.is_empty()
+        choose(mut b, .Alias)
+        // An update that turns up meanwhile changes nothing here.
+        checked(mut b.s)
+        send(mut b, .Commit { text: "n" })
+        assert b.s.draft == "n" && name_at(b.s, 0) == "Notes"
+        press(mut b, .Hotkey { id: HOTKEY })
+        assert !b.s.shown
+        press(mut b, .Hotkey { id: HOTKEY })
+        assert b.s.naming.is_empty() && b.s.query.is_empty() && b.s.prefs.aliases.is_empty()
+    }
+}
+
+test "settings saved by 0.0.5 keep everything, with no favorites yet" {
+    provide { std.sys.MemFs } {
+        let folder = "/me/Library/Application Support/app.cue.launcher"
+        std.sys.Fs.make_dir_all(folder)?
+        std.sys.Fs.write("$folder/settings.json", b"{\"hotkey\":{\"code\":40,\"mods\":12},\"theme\":\"Dark\",\"updates\":false,\"skipped\":\"0.0.4\",\"recent\":[\"/Applications/Mail.app\"]}")?
+        let p = cue.prefs.load("/me")
+        assert p.hotkey.code == 40 && p.theme == .Dark && !p.updates && p.skipped == "0.0.4"
+        assert p.recent == ["/Applications/Mail.app"]
+        assert p.favorites.is_empty() && p.hidden.is_empty() && p.aliases.is_empty()
+    }
+}

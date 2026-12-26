@@ -1,7 +1,7 @@
 /// The settings, shown in the launcher in place of the search.
 namespace cue
 
-pub const VERSION: str = "0.0.5"
+pub const VERSION: str = "0.0.6"
 
 /// A setting: its name, what it does or what went wrong, and its control on the right.
 priv fn setting(mut v: ui.View<Msg>, key: str, name: str, note: str, problem: str, l: Look, control: |mut ui.View<Msg>| -> ()) {
@@ -66,6 +66,12 @@ priv fn choices(s: State, mut v: ui.View<Msg>, l: Look) {
         if !s.newest.is_empty() { button(mut v, "new", "Update to ${s.newest}", l, .OpenUpdate) }
         else if s.updatable && !(s.work is .Checking) { button(mut v, "check", "Check now", l, .CheckNow) }
         if s.updatable { toggle(mut v, "switch", "Check for updates", s.prefs.updates, false, l, .WatchUpdates) } else { word(mut v, "unavailable", "Not available", l.soft, 13.0) }
+    }
+    // Only there when there is something to bring back.
+    let n = hidden_apps(s).len()
+    if n > 0 {
+        rule(mut v, "r4", l)
+        setting(mut v, "hidden", "Hidden apps", if n == 1 { "1 app is left out of the list." } else { "$n apps are left out of the list." }, "", l) { mut v => button(mut v, "show", "Show", l, .OpenHidden) }
     }
 }
 
