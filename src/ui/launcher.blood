@@ -148,5 +148,12 @@ priv fn result(s: State, mut v: ui.View<Msg>, i: u64, l: Look) {
         }
     }
     if on { v.describe(ui.SELECTED, "") }
-    v.on_input { move e => if e.kind is .Move { ui.Reply<Msg>.Send(.Point(i, e.rect.x + e.x, e.rect.y + e.y)) } else { .Pass } }
+    // Scrolling only reaches the app under the pointer, not the list around it.
+    v.on_input { move e =>
+        match e.kind {
+            .Move => ui.Reply<Msg>.Send(.Point(i, e.rect.x + e.x, e.rect.y + e.y))
+            .Wheel { dy, .. } => .Send(.Scroll(dy))
+            _ => .Pass
+        }
+    }
 }
