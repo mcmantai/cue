@@ -1,0 +1,188 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import CueCore
+
+/// The launcher: typing, choosing, opening, and going away.
+@MainActor struct LauncherTests {
+    let b = Bench()
+    var s: Launcher { b.s }
+
+    @Test func typingFindsAnAppAndReturnOpensIt() {
+        b.type("studio")
+        #expect(s.query == "studio" && b.name(0) == "Visual Studio Code")
+        b.press(.enter)
+        #expect(!s.shown && b.mac.asked.last == "open /Applications/Visual Studio Code.app")
+        b.toggle()
+        #expect(s.shown && s.query.isEmpty && s.found.count == 11)
+    }
+
+    @Test func theWindowIsAsHighAsTheAppsInSightAndItsTopStaysPut() throws {
+        let empty = Launcher.height - Launcher.row * 8
+        #expect(s.windowHeight == Launcher.height)
+        for q in ["a", "ma", "studio", "zzz"] {
+            s.send(.typed(q))
+            #expect(s.windowHeight == empty + CGFloat(min(max(s.found.count, 1), 8)) * Launcher.row)
+            let frame = try #require(s.frame)
+            #expect(frame.minX == 10 && frame.maxY == 20 + Launcher.height)
+        }
+        s.send(.openSettings)
+        #expect(s.windowHeight == Launcher.height)
+    }
+
+    @Test func movingThePointerSelectsAnAppAndAPointerAtRestDoesNot() {
+        s.send(.point(2, CGPoint(x: 300, y: 185)))
+        #expect(s.selected == 0)
+        s.send(.point(2, CGPoint(x: 301, y: 185)))
+        #expect(s.selected == 2)
+        b.press(.down)
+        s.send(.point(2, CGPoint(x: 301, y: 185)))
+        #expect(s.selected == 3)
+        s.send(.point(4, CGPoint(x: 301, y: 273)))
+        b.press(.char("k"), .cmd)
+        #expect(s.menu && s.selected == 4)
+        // Behind the menu nothing changes.
+        s.send(.point(1, CGPoint(x: 100, y: 141)))
+        #expect(s.selected == 4)
+    }
+
+    @Test func theAccentIsTheSelectedAppsColour() {
+        #expect(b.name(0) == "Calendar" && s.accent == 0)
+        b.press(.down)
+        b.press(.down)
+        #expect(b.name(2) == "Mail" && s.accent == 0x3399ff)
+        b.type("notes")
+        #expect(s.accent == 0xffcc00)
+        b.type("zzz")
+        #expect(s.found.isEmpty && s.accent == 0)
+    }
+
+    @Test func nothingMatchesAndReturnDoesNothing() {
+        b.type("zzz")
+        b.press(.down)
+        b.press(.enter)
+        #expect(s.found.isEmpty && s.shown)
+    }
+
+    @Test func scrollingStopsAtBothEndsAndTheSelectionStays() {
+        s.send(.scrolled(30))
+        #expect(s.offset == 30 && s.selected == 0)
+        s.send(.scrolled(5000))
+        #expect(s.offset == Launcher.row * 3)
+        s.send(.scrolled(-5000))
+        #expect(s.offset == 0)
+    }
+
+    @Test func arrowsMoveTheSelectionGoRoundAndScrollItIntoSight() {
+        b.press(.down)
+        #expect(s.selected == 1 && s.offset == 0)
+        b.press(.up)
+        b.press(.up)
+        #expect(s.selected == 10 && s.offset == Launcher.row * 3)
+        b.press(.down)
+        #expect(s.selected == 0 && s.offset == 0)
+        // A longer jump stops at the end.
+        b.press(.pageDown)
+        b.press(.pageDown)
+        #expect(s.selected == 10)
+        b.press(.pageUp)
+        b.press(.pageUp)
+        #expect(s.selected == 0)
+    }
+
+    @Test func theAppsOpenedLastComeFirstAlsoAfterARestart() {
+        #expect(s.recent == 0)
+        for q in ["safari", "mail", "safari"] { b.open(q) }
+        #expect(s.recent == 2 && s.found.count == 11)
+        #expect(b.names.prefix(3) == ["Safari", "Mail", "Calendar"])
+        #expect(b.saved.recent == ["/Applications/Safari.app", "/Applications/Mail.app"])
+        // Seven apps and both lines take the place of eight apps.
+        #expect(s.windowHeight == Launcher.height)
+        // To the last app, back to the first, and the line above it is in sight again.
+        b.press(.up)
+        #expect(s.selected == 10 && s.offset == Launcher.row * 4)
+        b.press(.down)
+        #expect(s.offset == 0)
+        // A search is ordered by how well it matches, whatever was opened.
+        b.type("ma")
+        #expect(s.recent == 0 && b.names.prefix(2) == ["Mail", "Maps"])
+    }
+
+    @Test func onlyFiveAppsAreRememberedAndOneThatIsGoneIsNotShown() {
+        for q in ["notes", "music", "photos", "preview", "terminal", "maps"] { b.open(q) }
+        #expect(s.recent == 5 && b.name(0) == "Maps" && b.name(4) == "Music")
+        s.prefs.recent[0] = "/Applications/Gone.app"
+        s.refilter()
+        #expect(s.recent == 4 && b.name(0) == "Terminal")
+        s.send(.launch(1))
+        #expect(!s.shown && s.launchProblem == "Couldn't open Preview.")
+    }
+
+    @Test func anAppThatDoesNotOpenBringsCueBackToSaySo() {
+        b.type("mail")
+        b.press(.enter)
+        #expect(!s.shown)
+        s.send(.openFailed)
+        #expect(s.shown && s.launchProblem == "Couldn't open Mail.")
+    }
+
+    @Test func escapeTheShortcutAndLosingTheKeyboardAllHideTheLauncher() {
+        b.press(.escape)
+        #expect(!s.shown)
+        b.reopen()
+        #expect(!s.shown)
+        b.toggle()
+        s.send(.focus(false))
+        #expect(s.shown)
+        s.send(.focus(true))
+        s.send(.focus(false))
+        #expect(!s.shown)
+    }
+
+    // MARK: The menu that ⌘K opens
+
+    @Test func theMenuOffersActionsAndQuitOnlyWhileTheAppRuns() {
+        b.type("calendar")
+        let before = s.windowHeight
+        b.press(.char("k"), .cmd)
+        #expect(s.menu && s.actions == [.open, .reveal, .copyPath, .favorite, .alias, .hide])
+        #expect(s.windowHeight > before)
+        b.press(.down)
+        #expect(s.action == 1 && s.selected == 0)
+        b.press(.up)
+        b.press(.up)
+        #expect(s.action == 5)
+        // Esc closes the menu, not the launcher.
+        b.press(.escape)
+        #expect(!s.menu && s.shown && s.windowHeight == before && s.query == "calendar")
+        b.clear()
+        b.type("mail")
+        b.press(.char("k"), .cmd)
+        #expect(s.actions == [.open, .reveal, .copyPath, .favorite, .alias, .hide, .quit])
+        b.press(.char("k"), .cmd)
+        #expect(!s.menu && s.shown)
+    }
+
+    @Test func anActionPutsTheLauncherAwayAndItsShortcutWorksWithoutTheMenu() {
+        b.press(.char("k"), .cmd)
+        b.press(.down)
+        b.press(.enter)
+        #expect(!s.shown && !s.menu && b.mac.asked.last == "reveal /Applications/Calendar.app")
+        b.toggle()
+        b.press(.enter, .cmd)
+        #expect(!s.shown)
+        b.toggle()
+        b.press(.char("c"), [.cmd, .shift])
+        #expect(!s.shown && b.mac.asked.last == "copy /Applications/Calendar.app")
+    }
+
+    @Test func thereAreNoActionsForAnUpdateOrForNothing() {
+        s.send(.updateChecked(version: "9.0.0", notes: ""))
+        b.type("update cue")
+        b.press(.char("k"), .cmd)
+        #expect(s.found.count == 1 && !s.menu)
+        b.type("zzz")
+        b.press(.char("k"), .cmd)
+        #expect(s.found.isEmpty && !s.menu)
+    }
+}

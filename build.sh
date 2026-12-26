@@ -2,12 +2,13 @@
 # Builds "build/Cue Dev.app", for this Mac only. It has its own identifier, settings and shortcut, so it
 # runs beside the released Cue. Set SIGN_IDENTITY to a Developer ID to build build/Cue.app for others.
 set -e
-export PATH="$HOME/.blood/bin:$PATH"
 cd "$(dirname "$0")"
 if [ -n "${SIGN_IDENTITY:-}" ]; then NAME="Cue"; ICON="icon"; else NAME="Cue Dev"; ICON="icon-dev"; fi
 A="build/$NAME.app"
 mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
-blood build cue.main --release -o "$A/Contents/MacOS/cue"
+swift build -c release --product cue
+cp "$(swift build -c release --show-bin-path)/cue" "$A/Contents/MacOS/cue"
+strip -x "$A/Contents/MacOS/cue"
 cp app/Info.plist "$A/Contents/Info.plist"
 cp "app/$ICON.icns" "$A/Contents/Resources/icon.icns"
 if [ -n "${SIGN_IDENTITY:-}" ]; then
