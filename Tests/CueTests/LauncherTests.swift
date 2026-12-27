@@ -47,7 +47,7 @@ import Testing
         #expect(s.selected == 2 && s.offset == 0)
         #expect(s.message(for: .up) == nil && s.message(for: .pageDown) == nil)
         b.press(.down)
-        #expect(s.all && !s.inRow && s.selected == 0 && s.found.count == 11 && b.name(0) == "Calendar")
+        #expect(s.all && !s.inRow && s.selected == 0 && s.found.count == 11 && b.name(0) == "Notes")
         // Left and right are for the text there.
         #expect(s.message(for: .right) == nil)
         // Up from the first app goes back, and so does Esc.
@@ -81,14 +81,14 @@ import Testing
         b.toggle()
         b.all()
         b.press(.char("3"), .cmd)
-        #expect(!s.shown && b.mac.asked.last == "open /Applications/Mail.app")
+        #expect(!s.shown && b.mac.asked.last == "open /Applications/Python 3/IDLE.app")
         b.toggle()
         b.all()
         #expect(s.number(0) == nil)
         s.send(.holding(true))
         #expect(s.number(0) == 1 && s.number(7) == 8 && s.number(8) == nil)
         // They count from the first app with at least half of it in sight.
-        s.send(.scrolled(Launcher.row * 1.6))
+        s.send(.scrolled(Launcher.row * 1.6 + Launcher.head * 2))
         #expect(s.number(1) == nil && s.number(2) == 1)
         let second = b.name(3)
         b.press(.char("2"), .cmd)

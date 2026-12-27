@@ -39,7 +39,7 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 | --- | --- |
 | <kbd>⌥</kbd> <kbd>Space</kbd> | Open or close Cue |
 | <kbd>←</kbd> <kbd>→</kbd> | Choose an icon |
-| <kbd>↓</kbd> | List all your apps, then <kbd>↑</kbd> <kbd>↓</kbd> to choose one |
+| <kbd>↓</kbd> | List your favorites, recent apps and all others, then <kbd>↑</kbd> <kbd>↓</kbd> to choose one |
 | <kbd>Return</kbd> | Open it, or switch to it |
 | <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>8</kbd> | Open one of the eight in sight. Hold <kbd>⌘</kbd> to see their numbers |
 | <kbd>⌥</kbd> <kbd>←</kbd>, <kbd>⌥</kbd> <kbd>→</kbd> | Move the selected favorite along the row |
@@ -58,6 +58,15 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 
 The row holds eight apps: up to six favorites, then the apps you opened last with Cue. If that leaves room, apps that are already open fill it. A dot marks the ones that are open. Your recent apps stay on your Mac, with your settings.
 
+Press <kbd>↓</kbd> for the whole list: your favorites, the last five other apps you opened, then all the rest by name.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/list-dark.png">
+    <img src="docs/list-light.png" width="726" alt="Cue’s list of apps, with Favorites first and Recent below them">
+  </picture>
+</p>
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/actions-dark.png">
@@ -67,7 +76,7 @@ The row holds eight apps: up to six favorites, then the apps you opened last wit
 
 To make Cue your own, right-click an app, or select it and press <kbd>⌘</kbd> <kbd>K</kbd>:
 
-- **Add to Favorites** keeps it at the start of the row. To change their order, select one and press <kbd>⌥</kbd> <kbd>←</kbd> or <kbd>⌥</kbd> <kbd>→</kbd>. With more than six, they are all listed above your other apps too, where <kbd>⌥</kbd> <kbd>↑</kbd> and <kbd>⌥</kbd> <kbd>↓</kbd> move them.
+- **Add to Favorites** keeps it at the start of the row. To change their order, select one and press <kbd>⌥</kbd> <kbd>←</kbd> or <kbd>⌥</kbd> <kbd>→</kbd>. The row has room for six. The list below it starts with all of them, and there <kbd>⌥</kbd> <kbd>↑</kbd> and <kbd>⌥</kbd> <kbd>↓</kbd> move them.
 - **Set alias…** gives it a short name of yours. The app shows up as you type it, and comes first once you have typed it all.
 - **Hide** takes it out of Cue. Hidden apps are listed in the settings, where you can bring them back. Typing an app's full name finds it too.
 

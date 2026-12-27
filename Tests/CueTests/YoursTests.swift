@@ -68,9 +68,9 @@ import Testing
         s.prefs.recent = ["/Applications/Calendar.app"]
         s.refilter()
         #expect(s.favorites == 6 && s.found.count == 8 && b.name(6) == "Calendar" && b.name(7) == "Mail")
-        // While they all fit, the list is by name.
+        // The list starts with them too, and with the app opened last.
         b.all()
-        #expect(s.favorites == 0 && b.name(0) == "Calendar" && !s.headed(0))
+        #expect(s.favorites == 6 && s.found.count == 11 && b.name(6) == "Calendar" && s.part(6) == "Recent" && b.name(7) == "IDLE")
         b.press(.escape)
         b.type("terminal")
         b.choose(.favorite)
@@ -79,16 +79,32 @@ import Testing
         #expect(s.favorites == 6 && !b.names.contains("Terminal"))
         b.all()
         #expect(s.favorites == 7 && s.found.count == 11 && b.name(6) == "Terminal")
-        #expect(s.headed(0) && s.headed(7) && !s.headed(1) && [0, 7].map(s.part) == ["Favorites", "All apps"])
+        #expect((0..<11).filter(s.headed) == [0, 7, 8] && [0, 7, 8].map(s.part) == ["Favorites", "Recent", "All apps"])
         // They change places there too, so that it can get into the row.
         for _ in 0..<6 { b.press(.down) }
         b.press(.up, .opt)
         #expect(b.name(5) == "Terminal" && s.selected == 5)
         // To the last app and back, and the line above the first is in sight again.
         for _ in 0..<5 { b.press(.down) }
-        #expect(s.selected == 10 && s.offset == Launcher.row * 11 + Launcher.head * 2 - Launcher.row * 8)
+        #expect(s.selected == 10 && s.offset == Launcher.row * 11 + Launcher.head * 3 - Launcher.row * 8)
         b.press(.down)
         #expect(s.selected == 0 && s.offset == 0)
+    }
+
+    @Test func theListHasFavoritesAndTheLastFiveAppsAboveAllApps() {
+        // Nothing to put above them yet, so there are no lines either.
+        b.all()
+        #expect(s.found.count == 11 && b.name(0) == "Calendar" && !(0..<11).contains(where: s.headed))
+        b.press(.escape)
+        s.prefs.favorites = ["/Applications/Safari.app"]
+        s.prefs.recent = ["Safari", "Mail", "Gone", "Notes", "Maps", "Music", "Photos", "Preview"].map { "/Applications/\($0).app" }
+        s.prefs.hidden = ["/Applications/Notes.app"]
+        b.all()
+        #expect(b.names.prefix(7) == ["Safari", "Mail", "Maps", "Music", "Photos", "Preview", "Calendar"] && s.found.count == 10)
+        #expect((0..<10).filter(s.headed) == [0, 1, 6] && [0, 1, 6].map(s.part) == ["Favorites", "Recent", "All apps"])
+        // A search is ordered by how well it matches, without lines.
+        b.type("ma")
+        #expect(b.names.prefix(2) == ["Mail", "Maps"] && !s.headed(0))
     }
 
     @Test func aHiddenAppIsOnlyFoundByItsFullNameWhereItCanBeBroughtBack() {

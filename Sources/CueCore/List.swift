@@ -10,7 +10,7 @@ extension Launcher {
     public static let row: CGFloat = 44
     /// What a sum comes to is written large.
     public static let answer: CGFloat = row * 2
-    /// The line that says "Favorites" or "All apps", above the first app it is about.
+    /// The line that says "Favorites", "Recent" or "All apps", above the first app it is about.
     public static let head: CGFloat = row / 2
     /// Below the list.
     public static let foot: CGFloat = 10
@@ -20,6 +20,8 @@ extension Launcher {
     static let rows = 8
     /// How many of the apps opened lately are remembered: enough to fill the row.
     static let mostRecent = 8
+    /// How many of them the list has above all apps.
+    static let listedRecent = 5
 
     // MARK: The row of icons
 
@@ -45,10 +47,13 @@ extension Launcher {
     // MARK: The list
 
     /// Whether app `i` in the list has a line above it that starts a part of the list.
-    public func headed(_ i: Int) -> Bool { all && favorites > 0 && (i == 0 || i == favorites) }
+    public func headed(_ i: Int) -> Bool {
+        let first = favorites + recent
+        return all && first > 0 && (i == 0 || i == favorites || i == first)
+    }
 
     /// The name of the part of the list that starts at app `i`.
-    public func part(_ i: Int) -> String { i < favorites ? "Favorites" : "All apps" }
+    public func part(_ i: Int) -> String { i < favorites ? "Favorites" : i < favorites + recent ? "Recent" : "All apps" }
 
     public func rowHeight(_ i: Int) -> CGFloat {
         if case .answer = found[i] { return Self.answer }
@@ -62,7 +67,7 @@ extension Launcher {
     var view: CGFloat { min(above(found.count), CGFloat(Self.rows) * Self.row) }
 
     /// About how many apps are in sight.
-    var inSight: Int { min(found.count, all && favorites > 0 ? Self.rows - 1 : Self.rows) }
+    var inSight: Int { min(found.count, all && favorites + recent > 0 ? Self.rows - 1 : Self.rows) }
 
     /// The app that ⌘1 opens: the first with at least half of it in sight.
     var firstInSight: Int {
@@ -110,6 +115,7 @@ extension Launcher {
     func refilter() {
         menu = false
         favorites = 0
+        recent = 0
         selected = 0
         offset = 0
         if !naming.isEmpty {
@@ -134,10 +140,14 @@ extension Launcher {
         return order.isEmpty ? Array(apps.indices.filter { !hidden(apps[$0].path) }.prefix(Self.icons)) : order
     }
 
-    /// Every app by name, after the favorites when there are too many of those for the row.
+    /// Every app: the favorites, then the last few opened, then the others by name.
     private func everything() -> [Int] {
-        let first = shownFavorites.count > Self.mostFavorites ? shownFavorites : []
+        var first = shownFavorites
         favorites = first.count
+        for i in prefs.recent.compactMap(find) where recent < Self.listedRecent && !first.contains(i) && !hidden(apps[i].path) {
+            first.append(i)
+            recent += 1
+        }
         return first + apps.indices.filter { !first.contains($0) && !hidden(apps[$0].path) }
     }
 

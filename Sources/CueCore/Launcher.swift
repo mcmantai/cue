@@ -15,8 +15,9 @@ import CoreGraphics
     public internal(set) var apps: [App] = []
     /// The rows of the list, best match first.
     public internal(set) var found: [Row] = []
-    /// How many of `found`, from the first, are favorites.
+    /// How many of `found`, from the first, are favorites, and how many after those the list has under "Recent".
     public internal(set) var favorites = 0
+    var recent = 0
     /// Whether every app is listed, in place of the row of icons.
     public internal(set) var all = false
     /// Where the apps are that are open on this Mac, as of when the launcher was shown.
