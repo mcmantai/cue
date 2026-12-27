@@ -19,7 +19,7 @@ public struct Prefs: Codable, Equatable, Sendable {
     public var skipped = ""
     /// Where the apps last opened with Cue are, the last one first.
     public var recent: [String] = []
-    /// Where the favorites are, in the order they were added, and the apps that are left out of the list.
+    /// Where the favorites are, in the order they are listed, and the apps that are left out of the list.
     public var favorites: [String] = []
     public var hidden: [String] = []
     public var aliases: [Alias] = []

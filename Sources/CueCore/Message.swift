@@ -13,6 +13,10 @@ public enum Message: Sendable {
     case scrolled(CGFloat)
     case launch(Int)
     case launchSelected
+    /// ⌘ is held down, or no longer.
+    case holding(Bool)
+    /// Moves the selected favorite this far down among the favorites.
+    case moveFavorite(Int)
     /// The pointer is over a result, or over an action, at this place in the window.
     case point(Int, CGPoint)
     case pointAction(Int, CGPoint)
@@ -88,6 +92,12 @@ extension Launcher {
             case (.pageUp, []): return .step(-inSight)
             case (.enter, []): return .launchSelected
             case (.enter, .cmd): return .act(.reveal)
+            // For any other app these are for the text.
+            case (.down, .opt): return selected < favorites ? .moveFavorite(1) : nil
+            case (.up, .opt): return selected < favorites ? .moveFavorite(-1) : nil
+            case (.char(let c), .cmd):
+                guard let n = c.wholeNumberValue, (1...Self.rows).contains(n) else { return nil }
+                return .launch(firstInSight + n - 1)
             default: return nil
             }
         case .settings: return (key == .escape && mods == []) || (key == .char(",") && mods == .cmd) ? .back : nil
