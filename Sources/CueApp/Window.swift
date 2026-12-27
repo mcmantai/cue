@@ -221,8 +221,6 @@ extension Mods {
 extension Key {
     init?(_ event: NSEvent) {
         switch event.keyCode {
-        case 123: self = .left
-        case 124: self = .right
         case 125: self = .down
         case 126: self = .up
         case 121: self = .pageDown

@@ -26,14 +26,10 @@ extension Launcher {
         actions.indices.reduce(Self.menuPad * 2) { $0 + Self.menuItem + (parted($1) ? Self.menuGap : 0) }
     }
 
-    /// Where the menu goes, from the top left of the window: under the selected icon, or beside the selected app's name.
+    /// Where the menu goes, from the top left of the window: beside the selected app's name.
     /// It has a window of its own, so it may reach past this one.
     public var menuPlace: CGPoint {
-        if inRow {
-            let x = tile(selected).midX - Self.menuWidth / 2
-            return CGPoint(x: min(max(x, 8), Self.width - Self.menuWidth - 8), y: Self.top + Self.strip - 4)
-        }
-        return CGPoint(x: 300, y: Self.top + above(selected + 1) - offset - Self.row + 6)
+        CGPoint(x: 300, y: Self.top + above(selected + 1) - offset - Self.row + 6)
     }
 
     public func title(_ a: Action, _ app: App) -> String {

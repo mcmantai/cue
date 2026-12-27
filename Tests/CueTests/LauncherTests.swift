@@ -14,76 +14,15 @@ import Testing
         b.press(.enter)
         #expect(!s.shown && b.mac.asked.last == "open /Applications/Visual Studio Code.app")
         b.toggle()
-        #expect(s.shown && s.query.isEmpty && s.inRow && b.name(0) == "Visual Studio Code")
-    }
-
-    // MARK: The row of icons
-
-    @Test func theRowHoldsFavoritesThenRecentAppsThenOpenOnes() {
-        // Nothing was opened yet, so only what is open on this Mac.
-        #expect(s.inRow && b.names == ["Mail"] && s.isOpen(0) && s.verb(0) == "Switch")
-        for q in ["safari", "notes"] { b.open(q) }
-        #expect(b.names == ["Notes", "Safari", "Mail"] && !s.isOpen(0) && s.verb(0) == "Open")
-        s.prefs.favorites = ["/Applications/Maps.app", "/Applications/Mail.app"]
-        s.refilter()
-        #expect(b.names == ["Maps", "Mail", "Notes", "Safari"] && s.favorites == 2)
-        s.prefs.hidden = ["/Applications/Notes.app"]
-        s.refilter()
-        #expect(b.names == ["Maps", "Mail", "Safari"])
-    }
-
-    @Test func withNothingToPutInTheRowItHoldsTheFirstApps() {
-        s.live = []
-        s.refilter()
-        #expect(s.found.count == 8 && b.name(0) == "Calendar")
-    }
-
-    @Test func arrowsMoveAlongTheRowAndDownListsEveryApp() {
-        for q in ["safari", "notes"] { b.open(q) }
-        b.press(.right)
-        #expect(s.selected == 1)
-        b.press(.left)
-        b.press(.left)
-        #expect(s.selected == 2 && s.offset == 0)
-        #expect(s.message(for: .up) == nil && s.message(for: .pageDown) == nil)
-        b.press(.down)
-        #expect(s.all && !s.inRow && s.selected == 0 && s.found.count == 11 && b.name(0) == "Notes")
-        // Left and right are for the text there.
-        #expect(s.message(for: .right) == nil)
-        // Up from the first app goes back, and so does Esc.
-        b.press(.up)
-        #expect(s.inRow && s.shown)
-        b.press(.down)
-        b.press(.escape)
-        #expect(s.inRow && s.shown)
-        b.press(.down)
-        b.type("mail")
-        b.clear()
-        #expect(s.inRow)
-        b.press(.down)
-        b.reopen()
-        #expect(s.inRow)
-    }
-
-    @Test func theIconsStandBesideEachOtherInsideTheWindow() {
-        s.prefs.favorites = ["Safari", "Notes"].map { "/Applications/\($0).app" }
-        s.refilter()
-        for i in 1..<8 { #expect(s.tile(i).minX > s.tile(i - 1).maxX) }
-        #expect(s.tile(2).minX - s.tile(1).maxX > s.tile(1).minX - s.tile(0).maxX)
-        #expect(s.tile(0).minX > 0 && s.tile(7).maxX < Launcher.width)
+        #expect(s.shown && s.query.isEmpty && s.found.count == 11 && b.name(0) == "Visual Studio Code" && s.part(0) == "Recent" && s.isOpen(1) == false)
     }
 
     // MARK: The list
 
     @Test func commandAndANumberOpenAnAppInSight() {
-        b.press(.char("1"), .cmd)
+        b.press(.char("3"), .cmd)
         #expect(!s.shown && b.mac.asked.last == "open /Applications/Mail.app")
         b.toggle()
-        b.all()
-        b.press(.char("3"), .cmd)
-        #expect(!s.shown && b.mac.asked.last == "open /Applications/Python 3/IDLE.app")
-        b.toggle()
-        b.all()
         #expect(s.number(0) == nil)
         s.send(.holding(true))
         #expect(s.number(0) == 1 && s.number(7) == 8 && s.number(8) == nil)
@@ -105,7 +44,7 @@ import Testing
 
     @Test func theWindowIsAsHighAsTheAppsInSightAndItsTopStaysPut() throws {
         let empty = Launcher.top + Launcher.foot
-        #expect(s.searchHeight == Launcher.top + Launcher.strip)
+        #expect(s.searchHeight == empty + Launcher.row * 8)
         s.send(.engine(.off))
         for q in ["a", "ma", "studio", "zzz"] {
             s.send(.typed(q))
@@ -114,7 +53,6 @@ import Testing
             #expect(frame.minX == 10 && frame.maxY == 20 + Launcher.height)
         }
         b.clear()
-        b.all()
         #expect(s.searchHeight == empty + Launcher.row * 8 && s.searchHeight + Launcher.said <= Launcher.height)
         // What there is to say gets a line of its own.
         s.launchProblem = "Couldn't open Mail."
@@ -122,7 +60,6 @@ import Testing
     }
 
     @Test func movingThePointerSelectsAnAppAndAPointerAtRestDoesNot() {
-        b.all()
         s.send(.point(2, CGPoint(x: 300, y: 185)))
         #expect(s.selected == 0)
         s.send(.point(2, CGPoint(x: 301, y: 185)))
@@ -139,8 +76,6 @@ import Testing
     }
 
     @Test func theAccentIsTheSelectedAppsColour() {
-        #expect(b.name(0) == "Mail" && s.accent == 0x3399ff)
-        b.all()
         #expect(b.name(0) == "Calendar" && s.accent == 0)
         b.press(.down)
         b.press(.down)
@@ -161,9 +96,6 @@ import Testing
 
     @Test func scrollingStopsAtBothEndsAndTheSelectionStays() {
         s.send(.scrolled(30))
-        #expect(s.offset == 0)
-        b.all()
-        s.send(.scrolled(30))
         #expect(s.offset == 30 && s.selected == 0)
         s.send(.scrolled(5000))
         #expect(s.offset == Launcher.row * 3)
@@ -172,10 +104,10 @@ import Testing
     }
 
     @Test func arrowsMoveTheSelectionGoRoundAndScrollItIntoSight() {
-        b.all()
         b.press(.down)
         #expect(s.selected == 1 && s.offset == 0)
-        for _ in 0..<9 { b.press(.down) }
+        b.press(.up)
+        b.press(.up)
         #expect(s.selected == 10 && s.offset == Launcher.row * 3)
         b.press(.down)
         #expect(s.selected == 0 && s.offset == 0)
@@ -190,21 +122,23 @@ import Testing
 
     @Test func theAppsOpenedLastComeFirstAlsoAfterARestart() {
         for q in ["safari", "mail", "safari"] { b.open(q) }
-        #expect(b.names == ["Safari", "Mail"])
+        #expect(s.recent == 2 && s.found.count == 11 && b.names.prefix(3) == ["Safari", "Mail", "Calendar"])
+        // Seven apps and both lines take the place of eight apps.
+        #expect(s.searchHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
         #expect(b.saved.recent == ["/Applications/Safari.app", "/Applications/Mail.app"])
         // A search is ordered by how well it matches, whatever was opened.
         b.type("ma")
         #expect(b.names.prefix(2) == ["Mail", "Maps"])
     }
 
-    @Test func onlyEightAppsAreRememberedAndOneThatIsGoneIsNotShown() {
-        for q in ["idle", "safari", "notes", "music", "photos", "preview", "terminal", "calendar", "maps"] { b.open(q) }
-        #expect(s.found.count == 8 && b.saved.recent.count == 8 && b.name(0) == "Maps" && b.name(7) == "Safari")
+    @Test func onlyFiveAppsAreRememberedAndOneThatIsGoneIsNotShown() {
+        for q in ["notes", "music", "photos", "preview", "terminal", "maps"] { b.open(q) }
+        #expect(s.recent == 5 && b.saved.recent.count == 5 && b.name(0) == "Maps" && b.name(4) == "Music")
         s.prefs.recent[0] = "/Applications/Gone.app"
         s.refilter()
-        #expect(b.name(0) == "Calendar" && b.name(7) == "Mail")
+        #expect(s.recent == 4 && b.name(0) == "Terminal")
         s.send(.launch(1))
-        #expect(!s.shown && s.launchProblem == "Couldn't open Terminal.")
+        #expect(!s.shown && s.launchProblem == "Couldn't open Preview.")
     }
 
     @Test func anAppThatDoesNotOpenBringsCueBackToSaySo() {
@@ -254,7 +188,6 @@ import Testing
     }
 
     @Test func theOtherButtonOpensTheMenuForTheAppUnderIt() {
-        b.all()
         s.send(.actionsFor(2))
         #expect(s.menu && s.selected == 2 && b.name(2) == "Mail" && s.title(.open, s.apps[s.target!]) == "Switch to")
         b.press(.escape)
@@ -266,23 +199,15 @@ import Testing
         #expect(!s.menu)
     }
 
-    @Test func theMenuIsUnderTheIconOrBesideTheNameAndNotPastTheSides() {
-        s.live = []
-        s.refilter()
-        for i in 0..<8 {
-            s.send(.actionsFor(i))
-            #expect(s.menuPlace.x >= 0 && s.menuPlace.x + Launcher.menuWidth <= Launcher.width && s.menuPlace.y > Launcher.top + Launcher.tile.height)
-        }
-        b.press(.escape)
-        b.all()
+    @Test func theMenuIsBesideTheNameItIsFor() {
         s.send(.actionsFor(0))
-        let first = s.menuPlace.y
+        let first = s.menuPlace
+        #expect(first.x + Launcher.menuWidth <= Launcher.width && first.y > Launcher.top)
         s.send(.actionsFor(1))
-        #expect(s.menuPlace.y == first + Launcher.row)
+        #expect(s.menuPlace.y == first.y + Launcher.row)
     }
 
     @Test func anActionPutsTheLauncherAwayAndItsShortcutWorksWithoutTheMenu() {
-        b.all()
         b.press(.char("k"), .cmd)
         b.press(.down)
         b.press(.enter)
@@ -291,7 +216,6 @@ import Testing
         b.press(.enter, .cmd)
         #expect(!s.shown)
         b.toggle()
-        b.all()
         b.press(.char("c"), [.cmd, .shift])
         #expect(!s.shown && b.mac.asked.last == "copy /Applications/Calendar.app")
     }

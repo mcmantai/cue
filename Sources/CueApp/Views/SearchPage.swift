@@ -1,25 +1,23 @@
 import AppKit
 import CueCore
 
-/// A search field over a row of icons, or over the apps that match. The field is also where an alias is typed.
+/// A search field over the list of apps. The field is also where an alias is typed.
 final class SearchPage: Box, NSTextFieldDelegate {
     private let launcher: Launcher
     let field = NSTextField()
     private let mark = Mark(24), picture = NSImageView()
-    let icons: IconRow, results: Results
+    let results: Results
     private let none = label(14), said = label(13)
     /// What is right of the field: other places to go, or what to do with the alias.
-    private let tools = NSStackView(), dev = label(12), hint: Button, all: Button, settings: Press, gear = NSImageView()
+    private let tools = NSStackView(), dev = label(12), hint: Button, settings: Press, gear = NSImageView()
     private let save: Button, cancel: Button
     let more: ActionsMenu
 
     init(_ s: Launcher) {
         launcher = s
-        icons = IconRow(s)
         results = Results(s)
         more = ActionsMenu(s)
         hint = Button("Update", radius: 14, weight: .semibold) { s.send(.openUpdate) }
-        all = Button("All apps", height: 32, pad: 8, radius: 9) { s.send(.showAll(!s.all)) }
         settings = Press("Settings", radius: 9) { s.send(.openSettings) }
         save = Button("Save", height: 30) { s.send(.saveAlias) }
         cancel = Button("Cancel", height: 30) { s.send(.leaveAlias) }
@@ -41,9 +39,9 @@ final class SearchPage: Box, NSTextFieldDelegate {
         tools.spacing = 6
         tools.alignment = .centerY
         tools.distribution = .fill
-        for v in [dev, hint, all, settings.fixed(width: 36, height: 32), cancel, save] { tools.addArrangedSubview(v) }
+        for v in [dev, hint, settings.fixed(width: 36, height: 32), cancel, save] { tools.addArrangedSubview(v) }
         // What covers the launcher while the menu is open lies over everything else.
-        for v in [mark, picture, field, tools, icons, results, none, said, more] { addSubview(v) }
+        for v in [mark, picture, field, tools, results, none, said, more] { addSubview(v) }
         for v in [mark, tools] { v.translatesAutoresizingMaskIntoConstraints = true }
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -58,7 +56,6 @@ final class SearchPage: Box, NSTextFieldDelegate {
         tools.frame = CGRect(x: w - 14 - beside, y: 16, width: beside, height: 36)
         let size = field.fittingSize.height
         field.frame = CGRect(x: 58, y: (34 - size / 2).rounded(), width: w - 58 - beside - 26, height: size)
-        icons.frame = CGRect(x: 0, y: top, width: w, height: Launcher.strip)
         results.frame = CGRect(x: 8, y: top, width: w - 16, height: h - top - Launcher.foot)
         let empty = none.fittingSize
         none.frame = CGRect(x: (w - empty.width) / 2, y: top + (h - top - Launcher.foot - empty.height) / 2, width: empty.width, height: empty.height)
@@ -69,7 +66,6 @@ final class SearchPage: Box, NSTextFieldDelegate {
     /// Where the selected app is, from the top left of the window. Its colour comes from there.
     var spot: CGPoint {
         let s = launcher
-        if s.inRow { return CGPoint(x: s.found.isEmpty ? 0 : s.tile(s.selected).midX, y: Launcher.top + 44) }
         return CGPoint(x: 110, y: Launcher.top + s.above(s.selected + 1) - s.offset - Launcher.row / 2)
     }
 
@@ -82,8 +78,7 @@ final class SearchPage: Box, NSTextFieldDelegate {
         if naming { picture.image = CueApp.icon(of: s.naming) }
         drawField(l, naming ? s.draft : s.query, hint: naming ? s.aboutAlias : s.engine == .off ? "Apps or math" : "Apps, math or the web")
 
-        icons.draw(l)
-        results.isHidden = s.inRow || s.found.isEmpty
+        results.isHidden = s.found.isEmpty
         none.isHidden = !s.found.isEmpty
         let typed = s.query.trimmingCharacters(in: .whitespaces)
         none.say(s.apps.isEmpty ? "No apps found" : typed.isEmpty ? "Every app is hidden" : "No apps match “\(typed)”", l.soft)
@@ -100,8 +95,6 @@ final class SearchPage: Box, NSTextFieldDelegate {
         bright.fill = l.selected
         bright.fillHover = l.selected
         hint.draw(bright, s.work == .installing ? "Updating…" : "\(s.newest) is ready", filled: true)
-        all.isHidden = naming || !(s.inRow || s.all)
-        all.draw(l, s.all ? "Back" : "All apps")
         settings.isHidden = naming
         settings.hover = l.hover
         gear.contentTintColor = l.soft

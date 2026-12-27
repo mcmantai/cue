@@ -12,11 +12,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/launcher-dark.png">
-    <img src="docs/launcher-light.png" width="726" alt="Cue, with a search field over a row of eight app icons">
+    <img src="docs/launcher-light.png" width="726" alt="Cue, with a search field over a list of apps: Favorites first, then Recent">
   </picture>
 </p>
 
-Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere and your favorite and recent apps are there, a key away. For any other, type part of an app's name, and press <kbd>Return</kbd>. Any part of the name works: `studio` finds Visual Studio Code. So do its initials, `vsc`. Accents don't matter: `cafe` finds Café.
+Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere and your favorite and recent apps are at the top of the list. For any other, type part of an app's name, and press <kbd>Return</kbd>. Any part of the name works: `studio` finds Visual Studio Code. So do its initials, `vsc`. Accents don't matter: `cafe` finds Café.
 
 <p align="center">
   <picture>
@@ -38,11 +38,10 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 | Keys | |
 | --- | --- |
 | <kbd>⌥</kbd> <kbd>Space</kbd> | Open or close Cue |
-| <kbd>←</kbd> <kbd>→</kbd> | Choose an icon |
-| <kbd>↓</kbd> | List your favorites, recent apps and all others, then <kbd>↑</kbd> <kbd>↓</kbd> to choose one |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Choose an app |
 | <kbd>Return</kbd> | Open it, or switch to it |
 | <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>8</kbd> | Open one of the eight in sight. Hold <kbd>⌘</kbd> to see their numbers |
-| <kbd>⌥</kbd> <kbd>←</kbd>, <kbd>⌥</kbd> <kbd>→</kbd> | Move the selected favorite along the row |
+| <kbd>⌥</kbd> <kbd>↑</kbd>, <kbd>⌥</kbd> <kbd>↓</kbd> | Move the selected favorite up or down |
 | <kbd>⌘</kbd> <kbd>K</kbd> | More actions for the selected app |
 | <kbd>⌘</kbd> <kbd>Return</kbd> | Show it in Finder |
 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>C</kbd> | Copy its path |
@@ -52,31 +51,22 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/numbers-dark.png">
-    <img src="docs/numbers-light.png" width="726" alt="Cue while ⌘ is held down, with the numbers 1 to 8 on the icons">
+    <img src="docs/numbers-light.png" width="726" alt="Cue while ⌘ is held down, with a number beside each app in sight">
   </picture>
 </p>
 
-The row holds eight apps: up to six favorites, then the apps you opened last with Cue. If that leaves room, apps that are already open fill it. A dot marks the ones that are open. Your recent apps stay on your Mac, with your settings.
-
-Press <kbd>↓</kbd> for the whole list: your favorites, the last five other apps you opened, then all the rest by name.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/list-dark.png">
-    <img src="docs/list-light.png" width="726" alt="Cue’s list of apps, with Favorites first and Recent below them">
-  </picture>
-</p>
+The list starts with your favorites, then the last five other apps you opened with Cue, then all the rest by name. A dot marks the apps that are open. Your recent apps stay on your Mac, with your settings.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/actions-dark.png">
-    <img src="docs/actions-light.png" width="726" alt="The actions for Messages, below its icon: switch to, show in Finder, copy path, add to favorites, set alias, hide and quit">
+    <img src="docs/actions-light.png" width="726" alt="The actions for Messages, beside its name: switch to, show in Finder, copy path, add to favorites, set alias, hide and quit">
   </picture>
 </p>
 
 To make Cue your own, right-click an app, or select it and press <kbd>⌘</kbd> <kbd>K</kbd>:
 
-- **Add to Favorites** keeps it at the start of the row. To change their order, select one and press <kbd>⌥</kbd> <kbd>←</kbd> or <kbd>⌥</kbd> <kbd>→</kbd>. The row has room for six. The list below it starts with all of them, and there <kbd>⌥</kbd> <kbd>↑</kbd> and <kbd>⌥</kbd> <kbd>↓</kbd> move them.
+- **Add to Favorites** keeps it at the top of the list. To change their order, select one and press <kbd>⌥</kbd> <kbd>↑</kbd> or <kbd>⌥</kbd> <kbd>↓</kbd>.
 - **Set alias…** gives it a short name of yours. The app shows up as you type it, and comes first once you have typed it all.
 - **Hide** takes it out of Cue. Hidden apps are listed in the settings, where you can bring them back. Typing an app's full name finds it too.
 

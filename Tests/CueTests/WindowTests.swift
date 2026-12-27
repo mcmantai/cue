@@ -38,8 +38,7 @@ import Testing
         s.send(.toggle)
         #expect(window.panel.isVisible && window.search.field.stringValue.isEmpty)
         key(125)
-        key(125)
-        #expect(s.all && s.selected == 1)
+        #expect(s.selected == 1)
         key(40, "k", .command)
         #expect(s.menu)
         // Behind the menu nothing is typed, and after it typing goes on where it was.
@@ -71,26 +70,9 @@ import Testing
         s.send(.hide)
     }
 
-    @Test func clickingAnIconOpensItsAppAndTheSpaceBesideItDoesNothing() {
-        s.prefs.favorites = ["/Applications/Safari.app"]
-        s.send(.typed(""))
-        #expect(b.names == ["Safari", "Mail"])
-        click(s.tile(1).maxX + 40, Launcher.top + 40)
-        #expect(s.shown)
-        click(s.tile(1).midX, Launcher.top + 40)
-        #expect(!s.shown && b.mac.asked.last == "open /Applications/Mail.app")
-        s.send(.toggle)
-        key(124)
-        #expect(s.selected == 1)
-        key(123)
-        #expect(s.selected == 0)
-        s.send(.hide)
-    }
-
     @Test func aClickOpensTheAppUnderItAndTheLinesAboveAppsDoNothing() {
-        // One more than fit in the row, so that they are listed.
-        s.prefs.favorites = ["Safari", "Mail", "Maps", "Music", "Photos", "Preview", "Notes"].map { "/Applications/\($0).app" }
-        s.send(.showAll(true))
+        s.prefs.favorites = ["Safari", "Mail", "Maps"].map { "/Applications/\($0).app" }
+        s.send(.typed(""))
         let list = Launcher.top
         click(200, list + Launcher.head / 2)
         #expect(s.shown)
@@ -100,7 +82,7 @@ import Testing
     }
 
     @Test func theListScrollsWithTheSelection() {
-        for _ in 0..<10 { key(125) }
+        for _ in 0..<9 { key(125) }
         #expect(s.offset > 0 && window.search.results.contentView.bounds.minY == s.offset)
         window.search.results.contentView.scroll(to: CGPoint(x: 0, y: 40))
         #expect(s.offset == 40 && s.selected == 9)
@@ -112,7 +94,6 @@ import Testing
             window.hold(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: mods, timestamp: 0, windowNumber: window.panel.windowNumber,
                                          context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)!)
         }
-        s.send(.showAll(true))
         hold(.command)
         #expect(s.number(1) == 2)
         hold([.command, .shift])
@@ -180,6 +161,6 @@ import Testing
             sheet.sendEvent(NSEvent.mouseEvent(with: kind, location: at, modifierFlags: [], timestamp: 0, windowNumber: sheet.windowNumber, context: nil,
                                                eventNumber: 0, clickCount: 1, pressure: 1)!)
         }
-        #expect(!s.shown && !sheet.isVisible && b.mac.asked.last == "copy /Applications/Mail.app")
+        #expect(!s.shown && !sheet.isVisible && b.mac.asked.last == "copy /Applications/Calendar.app")
     }
 }

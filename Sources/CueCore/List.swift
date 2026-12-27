@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// The row of icons and the list: what is in them, which app is selected, and how high the window is around them.
+/// The list: what is in it, which app is selected, and how high the window is around them.
 extension Launcher {
     public static let width: CGFloat = 680
     /// The search field's part of the window.
@@ -18,38 +18,13 @@ extension Launcher {
     public static let said: CGFloat = 32
     /// The most apps in sight.
     static let rows = 8
-    /// How many of the apps opened lately are remembered: enough to fill the row.
-    static let mostRecent = 8
-    /// How many of them the list has above all apps.
-    static let listedRecent = 5
-
-    // MARK: The row of icons
-
-    /// The row's part of the window, with the selected app's name below the icons.
-    public static let strip: CGFloat = 130
-    /// The most icons in the row, and the most of them that are favorites, so that there is room for what was opened lately.
-    static let icons = 8
-    static let mostFavorites = 6
-    public static let tile = CGSize(width: 76, height: 84)
-    /// Between the icons, and what is added to that after the favorites.
-    private static let gap: CGFloat = 6
-    private static let split: CGFloat = 12
-
-    /// Whether the row of icons is showing, which it is until something is typed.
-    public var inRow: Bool { !all && naming.isEmpty && query.trimmed.isEmpty }
-
-    /// Where icon `i` is, from the top left of the row.
-    public func tile(_ i: Int) -> CGRect {
-        let past = favorites > 0 && i >= favorites
-        return CGRect(x: 9 + CGFloat(i) * (Self.tile.width + Self.gap) + (past ? Self.split : 0), y: 0, width: Self.tile.width, height: Self.tile.height)
-    }
-
-    // MARK: The list
+    /// How many of the apps opened lately are remembered.
+    static let mostRecent = 5
 
     /// Whether app `i` in the list has a line above it that starts a part of the list.
     public func headed(_ i: Int) -> Bool {
         let first = favorites + recent
-        return all && first > 0 && (i == 0 || i == favorites || i == first)
+        return query.trimmed.isEmpty && naming.isEmpty && first > 0 && (i == 0 || i == favorites || i == first)
     }
 
     /// The name of the part of the list that starts at app `i`.
@@ -67,11 +42,10 @@ extension Launcher {
     var view: CGFloat { min(above(found.count), CGFloat(Self.rows) * Self.row) }
 
     /// About how many apps are in sight.
-    var inSight: Int { min(found.count, all && favorites + recent > 0 ? Self.rows - 1 : Self.rows) }
+    var inSight: Int { min(found.count, favorites + recent > 0 ? Self.rows - 1 : Self.rows) }
 
     /// The app that ⌘1 opens: the first with at least half of it in sight.
     var firstInSight: Int {
-        if inRow { return 0 }
         var end: CGFloat = 0
         for i in found.indices {
             end += rowHeight(i)
@@ -90,10 +64,10 @@ extension Launcher {
     /// What there is to say below everything else, and whether it is that something went wrong.
     public var saying: (text: String, bad: Bool) { launchProblem.isEmpty ? (note, false) : (launchProblem, true) }
 
-    /// How high the window is with the search in it: as high as the icons or the apps in sight, with room for one line when there are none.
+    /// How high the window is with the search in it: as high as the apps in sight, with room for one line when there are none.
     /// The other pages are as high as what is on them.
     public var searchHeight: CGFloat {
-        Self.top + (inRow ? Self.strip : max(Self.row, view) + Self.foot) + (saying.text.isEmpty ? 0 : Self.said)
+        Self.top + max(Self.row, view) + Self.foot + (saying.text.isEmpty ? 0 : Self.said)
     }
 
     /// The selected app's position in `apps`, or nil when what is selected isn't an app.
@@ -124,27 +98,16 @@ extension Launcher {
             return
         }
         // What isn't an app is found by typing, and isn't there to browse.
-        found = query.trimmed.isEmpty ? (all ? everything() : lead()).map(Row.app) : rows(sift(Apps.search(apps, query)))
+        found = query.trimmed.isEmpty ? everything().map(Row.app) : rows(sift(Apps.search(apps, query)))
     }
 
     private var shownFavorites: [Int] { prefs.favorites.filter { !hidden($0) }.compactMap(find) }
-
-    /// The apps in the row of icons: the favorites, then the apps opened lately, the last one first, then the ones that are open.
-    /// One that is gone or hidden is passed over.
-    private func lead() -> [Int] {
-        var order = Array(shownFavorites.prefix(Self.mostFavorites))
-        favorites = order.count
-        // A favorite there is no room for doesn't come back as an app opened lately.
-        let rest = prefs.recent.compactMap(find) + apps.indices.filter { live.contains(apps[$0].path) }
-        for i in rest where order.count < Self.icons && !order.contains(i) && !hidden(apps[i].path) && !favorite(apps[i].path) { order.append(i) }
-        return order.isEmpty ? Array(apps.indices.filter { !hidden(apps[$0].path) }.prefix(Self.icons)) : order
-    }
 
     /// Every app: the favorites, then the last few opened, then the others by name.
     private func everything() -> [Int] {
         var first = shownFavorites
         favorites = first.count
-        for i in prefs.recent.compactMap(find) where recent < Self.listedRecent && !first.contains(i) && !hidden(apps[i].path) {
+        for i in prefs.recent.compactMap(find) where recent < Self.mostRecent && !first.contains(i) && !hidden(apps[i].path) {
             first.append(i)
             recent += 1
         }
@@ -195,7 +158,7 @@ extension Launcher {
     }
 
     private func intoSight() {
-        guard found.indices.contains(selected) && !inRow else { return }
+        guard found.indices.contains(selected) else { return }
         let top = above(selected), end = top + rowHeight(selected)
         if top < offset { offset = top } else if end > offset + view { offset = end - view }
     }

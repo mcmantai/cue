@@ -88,8 +88,6 @@ let folder = "/me/Library/Application Support/app.cue.launcher"
     func type(_ text: String) { s.send(.typed((s.naming.isEmpty ? s.query : s.draft) + text)) }
     func backspace() { s.send(.typed(String((s.naming.isEmpty ? s.query : s.draft).dropLast()))) }
     func clear() { s.send(.typed("")) }
-    /// Lists every app.
-    func all() { press(.down) }
     func toggle() { s.send(.toggle) }
     func reopen() { toggle(); toggle() }
     func open(_ query: String) { type(query); press(.enter); toggle() }

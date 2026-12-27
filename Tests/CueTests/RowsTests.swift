@@ -73,7 +73,7 @@ import Testing
         b.type("mail")
         #expect(b.names == ["Mail", "Search Google for “mail”"])
         s.send(.typed("  "))
-        #expect(s.inRow && b.names == ["Mail"])
+        #expect(s.found.count == 11)
     }
 
     @Test func theWebIsSearchedWhereTheUserChose() {

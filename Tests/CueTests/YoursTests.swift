@@ -10,11 +10,13 @@ import Testing
 
     @Test func favoritesComeFirstInTheOrderTheyWereAdded() {
         for q in ["safari", "mail"] { b.open(q) }
-        // Mail, then Safari.
-        b.press(.right)
+        // Mail, Safari, then the rest.
+        b.press(.down)
         b.choose(.favorite)
         #expect(s.shown && !s.menu && s.note == "Added to Favorites")
-        #expect(s.favorites == 1 && b.names == ["Safari", "Mail"] && s.selected == 0)
+        #expect(s.favorites == 1 && s.recent == 1 && s.found.count == 11)
+        #expect(b.names.prefix(2) == ["Safari", "Mail"] && s.selected == 0)
+        #expect([0, 1, 2].map(s.part) == ["Favorites", "Recent", "All apps"])
         b.type("notes")
         #expect(s.note.isEmpty)
         b.choose(.favorite)
@@ -27,84 +29,54 @@ import Testing
         #expect(b.name(s.selected) == "Safari" && s.selected == 2)
     }
 
-    @Test func favoritesMoveAlongTheRowAmongThemselves() {
+    @Test func favoritesMoveUpAndDownAmongThemselves() {
         // One that is gone isn't shown, and keeps its place.
         s.prefs.favorites = ["Safari", "Gone", "Mail", "Notes"].map { "/Applications/\($0).app" }
         s.prefs.recent = ["/Applications/Maps.app"]
         s.refilter()
-        b.press(.right, .opt)
+        b.press(.down, .opt)
         #expect(b.names.prefix(4) == ["Mail", "Safari", "Notes", "Maps"] && s.selected == 1)
         #expect(b.saved.favorites == ["Mail", "Gone", "Safari", "Notes"].map { "/Applications/\($0).app" })
         // It stops at the last favorite, and at the first.
-        b.press(.right, .opt)
-        b.press(.right, .opt)
+        b.press(.down, .opt)
+        b.press(.down, .opt)
         #expect(b.names.prefix(4) == ["Mail", "Notes", "Safari", "Maps"] && s.selected == 2)
-        for _ in 0..<3 { b.press(.left, .opt) }
+        for _ in 0..<3 { b.press(.up, .opt) }
         #expect(b.name(0) == "Safari" && s.selected == 0)
         b.reopen()
         #expect(b.names.prefix(4) == ["Safari", "Mail", "Notes", "Maps"])
         // Other apps stay where they are, and so do favorites in a search.
-        for _ in 0..<3 { b.press(.right) }
-        #expect(s.message(for: .left, .opt) == nil)
+        for _ in 0..<3 { b.press(.down) }
+        #expect(s.message(for: .up, .opt) == nil)
         b.type("mail")
         #expect(s.message(for: .down, .opt) == nil)
         b.clear()
         b.files.full = true
-        b.press(.right, .opt)
+        b.press(.down, .opt)
         #expect(!s.launchProblem.isEmpty)
     }
 
-    @Test func openingFavoritesDoesNotTakeThePlaceOfRecentApps() {
+    @Test func openingFavoritesLeavesRoomForFiveRecentApps() {
         b.type("safari")
         b.choose(.favorite)
         b.reopen()
         for q in ["notes", "music", "photos", "preview", "terminal", "maps", "safari"] { b.open(q) }
-        #expect(s.favorites == 1 && b.names == ["Safari", "Maps", "Terminal", "Preview", "Photos", "Music", "Notes", "Mail"])
+        #expect(s.favorites == 1 && s.recent == 5 && b.name(1) == "Maps" && b.name(5) == "Music")
+        #expect(s.searchHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
     }
 
-    @Test func moreFavoritesThanTheRowHoldsAreAboveAllApps() {
-        let names = ["Safari", "Notes", "Maps", "Music", "Photos", "Preview", "Gone"]
-        s.prefs.favorites = names.map { "/Applications/\($0).app" }
-        s.prefs.recent = ["/Applications/Calendar.app"]
+    @Test func withThreePartsTheListScrollsToItsEndAndBack() {
+        s.prefs.favorites = ["/Applications/Safari.app", "/Applications/Gone.app"]
+        s.prefs.recent = ["/Applications/Mail.app"]
         s.refilter()
-        #expect(s.favorites == 6 && s.found.count == 8 && b.name(6) == "Calendar" && b.name(7) == "Mail")
-        // The list starts with them too, and with the app opened last.
-        b.all()
-        #expect(s.favorites == 6 && s.found.count == 11 && b.name(6) == "Calendar" && s.part(6) == "Recent" && b.name(7) == "IDLE")
-        b.press(.escape)
-        b.type("terminal")
-        b.choose(.favorite)
-        #expect(s.note.contains("under All apps"))
-        b.clear()
-        #expect(s.favorites == 6 && !b.names.contains("Terminal"))
-        b.all()
-        #expect(s.favorites == 7 && s.found.count == 11 && b.name(6) == "Terminal")
-        #expect((0..<11).filter(s.headed) == [0, 7, 8] && [0, 7, 8].map(s.part) == ["Favorites", "Recent", "All apps"])
-        // They change places there too, so that it can get into the row.
-        for _ in 0..<6 { b.press(.down) }
-        b.press(.up, .opt)
-        #expect(b.name(5) == "Terminal" && s.selected == 5)
-        // To the last app and back, and the line above the first is in sight again.
-        for _ in 0..<5 { b.press(.down) }
+        #expect(s.favorites == 1 && s.recent == 1)
+        b.press(.up)
         #expect(s.selected == 10 && s.offset == Launcher.row * 11 + Launcher.head * 3 - Launcher.row * 8)
         b.press(.down)
-        #expect(s.selected == 0 && s.offset == 0)
-    }
-
-    @Test func theListHasFavoritesAndTheLastFiveAppsAboveAllApps() {
-        // Nothing to put above them yet, so there are no lines either.
-        b.all()
-        #expect(s.found.count == 11 && b.name(0) == "Calendar" && !(0..<11).contains(where: s.headed))
-        b.press(.escape)
-        s.prefs.favorites = ["/Applications/Safari.app"]
-        s.prefs.recent = ["Safari", "Mail", "Gone", "Notes", "Maps", "Music", "Photos", "Preview"].map { "/Applications/\($0).app" }
-        s.prefs.hidden = ["/Applications/Notes.app"]
-        b.all()
-        #expect(b.names.prefix(7) == ["Safari", "Mail", "Maps", "Music", "Photos", "Preview", "Calendar"] && s.found.count == 10)
-        #expect((0..<10).filter(s.headed) == [0, 1, 6] && [0, 1, 6].map(s.part) == ["Favorites", "Recent", "All apps"])
-        // A search is ordered by how well it matches, without lines.
-        b.type("ma")
-        #expect(b.names.prefix(2) == ["Mail", "Maps"] && !s.headed(0))
+        #expect(s.offset == 0)
+        // The rows, one after another, are where the list says they are.
+        #expect((0..<11).reduce(0) { $0 + s.rowHeight($1) } == s.above(11))
+        #expect((0..<2).reduce(0) { $0 + s.rowHeight($1) } == s.above(2))
     }
 
     @Test func aHiddenAppIsOnlyFoundByItsFullNameWhereItCanBeBroughtBack() {
@@ -113,9 +85,7 @@ import Testing
         b.choose(.hide)
         #expect(s.shown && s.note == "Mail is hidden. You can bring it back in Settings." && s.prefs.favorites.isEmpty)
         b.clear()
-        #expect(s.favorites == 0 && !b.names.contains("Mail"))
-        b.all()
-        #expect(s.found.count == 10)
+        #expect(s.found.count == 10 && s.favorites == 0)
         b.type("mai")
         #expect(s.target == nil)
         b.type("l")
@@ -126,7 +96,6 @@ import Testing
         b.choose(.hide)
         #expect(s.note == "Mail is back in the list")
         b.reopen()
-        b.all()
         #expect(s.found.count == 11 && b.saved.hidden.isEmpty)
     }
 
@@ -149,7 +118,7 @@ import Testing
         b.press(.escape)
         #expect(s.page == .settings && s.shown)
         b.press(.escape)
-        #expect(s.page == .search && s.hiddenApps.isEmpty && s.note.isEmpty)
+        #expect(s.page == .search && s.found.count == 11 && s.note.isEmpty)
     }
 
     @Test func anAliasPutsItsAppFirstAlsoWhenTheAppIsHidden() {
@@ -159,7 +128,7 @@ import Testing
         b.type(" Ma ")
         #expect(s.draft == " Ma " && s.query == "terminal")
         b.press(.enter)
-        #expect(s.naming.isEmpty && s.query.isEmpty && s.note == "“Ma” now opens Terminal")
+        #expect(s.naming.isEmpty && s.query.isEmpty && s.note == "“Ma” now opens Terminal" && b.name(s.selected) == "Terminal")
         b.type("ma")
         #expect(b.names.prefix(2) == ["Terminal", "Mail"])
         // Half of it finds the app too, after the names that start that way.
@@ -210,13 +179,11 @@ import Testing
         b.type("y")
         b.press(.enter)
         #expect(s.alias("/Applications/Notes.app") == "y" && s.prefs.aliases.count == 2)
-        b.type("notes")
         b.choose(.alias)
         #expect(s.draft == "y")
         b.backspace()
         b.press(.enter)
         #expect(s.note == "Alias removed" && s.alias("/Applications/Notes.app").isEmpty)
-        b.type("notes")
         b.choose(.alias)
         b.type("abcdefghijklmnopqrstu")
         b.press(.enter)

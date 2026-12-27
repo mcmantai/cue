@@ -18,8 +18,6 @@ import CoreGraphics
     /// How many of `found`, from the first, are favorites, and how many after those the list has under "Recent".
     public internal(set) var favorites = 0
     var recent = 0
-    /// Whether every app is listed, in place of the row of icons.
-    public internal(set) var all = false
     /// Where the apps are that are open on this Mac, as of when the launcher was shown.
     var live: Set<String> = []
     public internal(set) var query = ""
@@ -142,13 +140,9 @@ import CoreGraphics
             launchProblem = ""
             if !naming.isEmpty { draft = text; return }
             query = text
-            all = false
             refilter()
         case .step(let by): step(by)
-        case .scrolled(let to): offset = inRow ? 0 : min(max(to, 0), above(found.count) - view)
-        case .showAll(let on):
-            all = on
-            refilter()
+        case .scrolled(let to): offset = min(max(to, 0), above(found.count) - view)
         case .launch(let i): launch(i)
         case .launchSelected: launch(selected)
         case .holding(let on): holding = on
@@ -262,7 +256,6 @@ import CoreGraphics
         still = mac.still
         findApps()
         query = ""
-        all = false
         note = ""
         launchProblem = ""
         refilter()
