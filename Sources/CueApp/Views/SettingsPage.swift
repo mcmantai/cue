@@ -123,7 +123,7 @@ final class SettingsPage: PageView {
         settings[1].draw(l)
         themes.draw(l, Theme.allCases.firstIndex(of: s.prefs.theme))
 
-        settings[2].draw(l, s.engine == .off ? "Cue only finds apps." : "Always the last result. Opens in your browser.")
+        settings[2].draw(l, s.engine == .off ? "Cue only finds apps." : "For what nothing else matches. Opens in your browser.")
         engines.draw(l, Engine.allCases.firstIndex(of: s.engine))
 
         settings[3].draw(l, s.login == .unavailable ? "Only available when Cue runs as an app." : "",

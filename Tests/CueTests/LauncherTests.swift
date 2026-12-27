@@ -45,7 +45,6 @@ import Testing
     @Test func theWindowIsAsHighAsTheAppsInSightAndItsTopStaysPut() throws {
         let empty = Launcher.top + Launcher.foot
         #expect(s.searchHeight == empty + Launcher.row * 8)
-        s.send(.engine(.off))
         for q in ["a", "ma", "studio", "zzz"] {
             s.send(.typed(q))
             #expect(s.searchHeight == empty + CGFloat(min(max(s.found.count, 1), 8)) * Launcher.row)
@@ -224,7 +223,7 @@ import Testing
         s.send(.updateChecked(version: "9.0.0", notes: ""))
         b.type("update cue")
         b.press(.char("k"), .cmd)
-        #expect(s.found == [.update, .web(.google)] && !s.menu)
+        #expect(s.found == [.update] && !s.menu)
         b.type("zzz")
         b.press(.char("k"), .cmd)
         #expect(s.found == [.web(.google)] && !s.menu)

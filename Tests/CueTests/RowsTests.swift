@@ -27,14 +27,14 @@ import Testing
         #expect(Sums.answer("1.5*3", decimal: ",") == nil)
         b.mac.decimal = ","
         b.type("1/4")
-        #expect(b.names == ["0,25", "Search Google for “1/4”"])
+        #expect(b.names == ["0,25"])
     }
 
     @Test func returnCopiesTheAnswer() {
         b.type("18*24")
-        #expect(s.found == [.answer("432"), .web(.google)] && s.verb(0) == "Copy" && s.verb(1) == "Search" && s.target == nil && s.accent == 0)
+        #expect(s.found == [.answer("432")] && s.verb(0) == "Copy" && s.target == nil && s.accent == 0)
         // It is written large.
-        #expect(s.rowHeight(0) == Launcher.answer && s.above(2) == Launcher.answer + Launcher.row)
+        #expect(s.rowHeight(0) == Launcher.answer && s.above(1) == Launcher.answer)
         // It isn't an app, so it has no actions and no path.
         b.press(.char("k"), .cmd)
         b.press(.char("c"), [.cmd, .shift])
@@ -45,7 +45,6 @@ import Testing
 
     @Test func anAnswerComesBeforeTheAppsUnlessOneIsCalledThat() {
         let b = Bench(more: ["1-2 Go", "3-1"])
-        b.s.send(.engine(.off))
         b.type("1-2")
         #expect(b.names == ["-1", "1-2 Go"])
         b.clear()
@@ -61,17 +60,17 @@ import Testing
         #expect(b.names == ["Mail", "4"])
     }
 
-    @Test func theWebIsAlwaysTheLastResult() {
+    @Test func theWebIsOnlySearchedWhenNothingElseMatches() {
         b.type(" c++ & café ")
-        #expect(b.names == ["Search Google for “c++ & café”"] && s.searchHeight == Launcher.top + Launcher.row + Launcher.foot)
+        #expect(b.names == ["Search Google for “c++ & café”"] && s.verb(0) == "Search" && s.searchHeight == Launcher.top + Launcher.row + Launcher.foot)
         #expect(!b.mac.asked.contains { $0.hasPrefix("browse") })
         b.press(.enter)
         #expect(!s.shown && b.mac.asked.last == "browse https://www.google.com/search?q=c%2B%2B%20%26%20caf%C3%A9")
         s.send(.openFailed)
         #expect(s.shown && s.launchProblem == "Couldn't open your browser.")
-        // Below the apps that match, and not there for nothing.
+        // Not while an app matches, nor for nothing.
         b.type("mail")
-        #expect(b.names == ["Mail", "Search Google for “mail”"])
+        #expect(b.names == ["Mail"])
         s.send(.typed("  "))
         #expect(s.found.count == 11)
     }
@@ -92,7 +91,7 @@ import Testing
     @Test func aTakenBackUpdateLeavesTheList() {
         s.send(.updateChecked(version: "9.0.0", notes: ""))
         b.type("update")
-        #expect(s.found == [.update, .web(.google)])
+        #expect(s.found == [.update])
         s.send(.updateChecked(version: "0.0.7", notes: ""))
         #expect(s.found == [.web(.google)])
     }

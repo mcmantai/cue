@@ -144,7 +144,6 @@ import Testing
 
     @Test func anAppShowsUpWhileItsAliasIsTypedBelowNamesThatStartThatWay() {
         s.prefs.aliases = [Alias(name: "Téxt", path: "/Applications/Mail.app"), Alias(name: "pho", path: "/Applications/Photos.app")]
-        s.send(.engine(.off))
         b.type("te")
         // Above Notes, which only has the letters in the middle.
         #expect(b.names == ["Terminal", "Mail", "Notes"])

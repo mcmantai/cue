@@ -52,8 +52,8 @@ extension Launcher {
         if let answer = Sums.answer(query, decimal: mac.decimal) {
             out.insert(.answer(answer), at: matches.count { exactly(apps[$0]) })
         }
-        // Always there, for what is also the name of an app.
-        if engine != .off { out.append(.web(engine)) }
+        // Only when there is nothing else to choose.
+        if out.isEmpty && engine != .off { out = [.web(engine)] }
         return out
     }
 

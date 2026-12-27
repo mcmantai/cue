@@ -21,7 +21,7 @@ Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere and your favorite and recent apps
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/search-dark.png">
-    <img src="docs/search-light.png" width="726" alt="Cue showing the apps that match “fi”, and a web search for it below them">
+    <img src="docs/search-light.png" width="726" alt="Cue showing the apps that match “fi”">
   </picture>
 </p>
 
@@ -79,7 +79,7 @@ Type a sum, such as `18*24` or `(3+4)/2`, and press <kbd>Return</kbd> to copy th
   </picture>
 </p>
 
-The last result is always a web search for what you typed, which opens in your browser. Nothing is sent until you choose it.
+When nothing matches what you typed, <kbd>Return</kbd> searches the web for it in your browser. Nothing is sent until you press it.
 
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 
