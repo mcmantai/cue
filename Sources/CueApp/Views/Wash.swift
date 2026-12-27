@@ -25,7 +25,7 @@ final class Wash: Box {
         if !moving { CATransaction.setDisableActions(true) }
         light.position = at
         light.opacity = color == nil ? 0 : 1
-        if let color { light.colors = [0.50, 0.30, 0.09, 0].map { color.withAlphaComponent($0).cgColor } }
+        if let color { light.colors = [0.37, 0.22, 0.07, 0].map { color.withAlphaComponent($0).cgColor } }
         light.locations = [0, 0.4, 0.75, 1]
         CATransaction.commit()
     }
