@@ -20,6 +20,7 @@ import Testing
     func browse(_ url: URL) { asked.append("browse \(url.absoluteString)") }
     var decimal = "."
     func running(_ path: String) -> Bool { path == "/Applications/Mail.app" }
+    func running(among paths: [String]) -> Set<String> { Set(paths.filter(running)) }
     func quit(_ path: String) { asked.append("quit \(path)") }
     func appName(_ path: String) -> String { path == "/Applications/FindMy.app" ? "Find My" : "" }
     func iconColor(_ path: String) -> UInt32 { ["/Applications/Mail.app": 0x3399ff, "/Applications/Notes.app": 0xffcc00][path] ?? 0 }
@@ -87,6 +88,8 @@ let folder = "/me/Library/Application Support/app.cue.launcher"
     func type(_ text: String) { s.send(.typed((s.naming.isEmpty ? s.query : s.draft) + text)) }
     func backspace() { s.send(.typed(String((s.naming.isEmpty ? s.query : s.draft).dropLast()))) }
     func clear() { s.send(.typed("")) }
+    /// Lists every app.
+    func all() { press(.down) }
     func toggle() { s.send(.toggle) }
     func reopen() { toggle(); toggle() }
     func open(_ query: String) { type(query); press(.enter); toggle() }

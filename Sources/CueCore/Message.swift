@@ -9,6 +9,8 @@ public enum Message: Sendable {
     case hide
     case typed(String)
     case step(Int)
+    /// Lists every app, or goes back to the row of icons.
+    case showAll(Bool)
     /// The list was scrolled this far down.
     case scrolled(CGFloat)
     case launch(Int)
@@ -22,6 +24,8 @@ public enum Message: Sendable {
     case pointAction(Int, CGPoint)
     /// Opens or closes the actions for the selected app.
     case actions
+    /// Opens them for this result, which was clicked with the other button.
+    case actionsFor(Int)
     case stepAction(Int)
     case runAction
     case act(Action)
@@ -65,7 +69,7 @@ public enum Message: Sendable {
     case notes(String?)
 }
 
-public enum Key: Equatable, Sendable { case down, up, pageDown, pageUp, enter, escape, char(Character) }
+public enum Key: Equatable, Sendable { case down, up, left, right, pageDown, pageUp, enter, escape, char(Character) }
 
 extension Launcher {
     /// What a key does on the page that is showing, or nil when it is for typing.
@@ -83,7 +87,15 @@ extension Launcher {
                 }
             }
             switch (key, mods) {
-            case (.escape, []): return .hide
+            case (.escape, []): return all ? .showAll(false) : .hide
+            // The icons are beside each other, and every app is below them.
+            case (.right, []) where inRow: return .step(1)
+            case (.left, []) where inRow: return .step(-1)
+            case (.right, .opt) where inRow: return selected < favorites ? .moveFavorite(1) : nil
+            case (.left, .opt) where inRow: return selected < favorites ? .moveFavorite(-1) : nil
+            case (.down, []) where inRow: return .showAll(true)
+            case (_, _) where inRow && [.up, .down, .pageUp, .pageDown].contains(key): return nil
+            case (.up, []) where all && selected == 0: return .showAll(false)
             case (.char(","), .cmd): return .openSettings
             case (.char("k"), .cmd): return .actions
             case (.char("c"), [.cmd, .shift]): return .act(.copyPath)

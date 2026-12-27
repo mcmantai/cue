@@ -4,14 +4,11 @@ public enum Action: Sendable { case open, reveal, copyPath, favorite, alias, hid
 
 /// What else can be done with the selected app: a menu over the launcher, opened with ⌘K.
 extension Launcher {
-    public static let menuWidth: CGFloat = 264
+    public static let menuWidth: CGFloat = 244
     public static let menuItem: CGFloat = 32
-    public static let menuTitle: CGFloat = 26
     public static let menuPad: CGFloat = 6
     /// A line between actions, with the space around it.
     public static let menuGap: CGFloat = 13
-    /// From the bottom of the window to the menu, clear of the footer.
-    public static let menuRise: CGFloat = 45
 
     /// What the menu offers, in order. Quit is only there while the app is running, and a hidden app can't be a favorite.
     public var actions: [Action] {
@@ -26,15 +23,22 @@ extension Launcher {
     public func parted(_ n: Int) -> Bool { actions[n] == .quit || (n > 0 && actions[n - 1] == .copyPath) }
 
     public var menuHeight: CGFloat {
-        actions.indices.reduce(Self.menuPad * 2 + Self.menuTitle) { $0 + Self.menuItem + (parted($1) ? Self.menuGap : 0) }
+        actions.indices.reduce(Self.menuPad * 2) { $0 + Self.menuItem + (parted($1) ? Self.menuGap : 0) }
     }
 
-    /// How high the window has to be for the menu to fit under the search field.
-    var menuRoom: CGFloat { Self.top + 1 + 8 + menuHeight + Self.menuRise }
+    /// Where the menu goes, from the top left of the window: under the selected icon, or beside the selected app's name.
+    /// It has a window of its own, so it may reach past this one.
+    public var menuPlace: CGPoint {
+        if inRow {
+            let x = tile(selected).midX - Self.menuWidth / 2
+            return CGPoint(x: min(max(x, 8), Self.width - Self.menuWidth - 8), y: Self.top + Self.strip - 4)
+        }
+        return CGPoint(x: 300, y: Self.top + above(selected + 1) - offset - Self.row + 6)
+    }
 
     public func title(_ a: Action, _ app: App) -> String {
         switch a {
-        case .open: "Open"
+        case .open: running ? "Switch to" : "Open"
         case .reveal: "Show in Finder"
         case .copyPath: "Copy path"
         case .favorite: favorite(app.path) ? "Remove from Favorites" : "Add to Favorites"

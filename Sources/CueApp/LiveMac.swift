@@ -63,6 +63,17 @@ final class LiveMac: Mac {
 
     func running(_ path: String) -> Bool { !copies(path).isEmpty }
 
+    /// The identifiers of the apps, remembered since reading them takes a moment.
+    private var ids: [String: String] = [:]
+
+    func running(among paths: [String]) -> Set<String> {
+        let live = Set(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.compactMap(\.bundleIdentifier))
+        return Set(paths.filter { path in
+            if ids[path] == nil { ids[path] = Bundle(path: path)?.bundleIdentifier ?? "" }
+            return live.contains(ids[path]!)
+        })
+    }
+
     /// Asks, as Quit in the app's own menu does, so that it can offer to save first.
     func quit(_ path: String) { for app in copies(path) { app.terminate() } }
 

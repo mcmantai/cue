@@ -5,6 +5,7 @@ import Testing
 struct SearchTests {
     @MainActor @Test func appsAreFoundInFoldersButNotInsideOtherApps() {
         let b = Bench()
+        b.all()
         #expect(b.s.shown && b.s.apps.count == 11 && b.names.prefix(2) == ["Calendar", "IDLE"])
     }
 
@@ -12,7 +13,7 @@ struct SearchTests {
         let b = Bench(more: ["FindMy"])
         for q in ["find my", "findmy"] {
             b.s.send(.typed(q))
-            #expect(b.names == ["Find My"])
+            #expect(b.name(0) == "Find My")
         }
     }
 

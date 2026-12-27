@@ -3,27 +3,26 @@ import CueCore
 
 /// A setting: its name, what it does or what went wrong, and its control on the right.
 private final class Setting: NSStackView {
-    private let name: NSTextField = label(14, .medium), note = Paragraph(12)
-    private let line = rule()
+    private let name: NSTextField = label(15, .medium), note = Paragraph(12)
 
-    convenience init(_ title: String, first: Bool = false, _ controls: [NSView]) {
+    convenience init(_ title: String, _ controls: [NSView]) {
         self.init(frame: .zero)
         name.stringValue = title
-        let about = column([name.filling(), note], gap: 3).filling()
+        let about = column([name.filling(), note], gap: 2).filling()
         let all = NSView()
-        all.fill(with: row([about] + controls, gap: 20), .init(top: 10, left: 0, bottom: 10, right: 0))
+        all.fill(with: row([about] + controls, gap: 16), .init(top: 8, left: 0, bottom: 8, right: 0))
+        all.heightAnchor.constraint(greaterThanOrEqualToConstant: 50).isActive = true
         orientation = .vertical
         alignment = .leading
         spacing = 0
-        for v in first ? [all] : [line, all] {
-            addArrangedSubview(v)
-            v.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
-        }
+        addArrangedSubview(all)
+        all.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
     }
 
-    func draw(_ l: Look, _ said: String, problem: String = "") {
+    /// Says more than the name only where that isn't enough.
+    func draw(_ l: Look, _ said: String = "", problem: String = "") {
         name.textColor = l.text
-        line.fill = l.line
+        note.isHidden = said.isEmpty && problem.isEmpty
         if problem.isEmpty { note.say(said, l.soft) } else { note.say(problem, l.bad) }
     }
 }
@@ -62,7 +61,7 @@ final class SettingsPage: PageView {
     private let new: Button, check: Button, updates: Toggle, unavailable = label(13)
     private let show: Button
     private var settings: [Setting] = []
-    private let line = rule(), version: Button, unsaved = label(12), quit: Button, foot: NSStackView, gap = spacer()
+    private let version: Button, unsaved = label(12), quit: Button, foot: NSStackView, gap = spacer()
 
     init(_ s: Launcher) {
         record = Press("Shortcut", radius: 8) { s.send(.record) }
@@ -76,7 +75,7 @@ final class SettingsPage: PageView {
         show = Button("Show") { s.send(.openHidden) }
         version = Button(pad: 8, radius: 6, size: 12, weight: .regular) { s.send(.openNotes) }
         quit = Button(pad: 8, radius: 6, size: 12) { s.send(.quit) }
-        foot = row([version, unsaved.filling(), gap, quit], gap: 12, left: 16, right: 12, height: 36)
+        foot = row([version, unsaved.filling(), gap, quit], gap: 12, left: 16, right: 16, height: 46)
         super.init(s, back: .back)
 
         for v in [wait, keys] {
@@ -87,7 +86,7 @@ final class SettingsPage: PageView {
         wait.stringValue = "Press keys…"
         unavailable.stringValue = "Not available"
         settings = [
-            Setting("Shortcut", first: true, [record.fixed(width: 168, height: 34)]),
+            Setting("Shortcut", [record.fixed(width: 168, height: 34)]),
             Setting("Theme", [themes]),
             Setting("Web search", [engines]),
             Setting("Open at login", [allow, login]),
@@ -101,10 +100,10 @@ final class SettingsPage: PageView {
         NSLayoutConstraint.activate([
             list.leadingAnchor.constraint(equalTo: body.leadingAnchor, constant: 24),
             list.trailingAnchor.constraint(equalTo: body.trailingAnchor, constant: -24),
-            list.topAnchor.constraint(equalTo: body.topAnchor, constant: 10),
+            list.topAnchor.constraint(equalTo: body.topAnchor, constant: 0),
+            list.bottomAnchor.constraint(equalTo: body.bottomAnchor),
         ])
-        body.setContentHuggingPriority(.init(1), for: .vertical)
-        lay([body, line, foot])
+        lay([body, foot])
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -112,7 +111,7 @@ final class SettingsPage: PageView {
         let s = launcher, name = s.dev ? "Cue Dev" : "Cue"
         draw(l, "Settings")
 
-        settings[0].draw(l, s.recording ? "Press the new shortcut, or Esc to keep the old one." : "Opens and closes Cue from any app.", problem: s.hotkeyProblem)
+        settings[0].draw(l, s.recording ? "Press the new shortcut, or Esc to keep the old one." : "", problem: s.hotkeyProblem)
         record.hover = l.hover
         record.edge = s.recording ? l.text : l.line
         record.setAccessibilityValue(s.recording ? "Press keys…" : s.keys.joined(separator: " "))
@@ -121,13 +120,13 @@ final class SettingsPage: PageView {
         keys.isHidden = s.recording
         keys.draw(l, s.keys)
 
-        settings[1].draw(l, "System matches your Mac.")
+        settings[1].draw(l)
         themes.draw(l, Theme.allCases.firstIndex(of: s.prefs.theme))
 
-        settings[2].draw(l, s.engine == .off ? "Cue only finds apps." : "Offered when no app matches. Opens in your browser.")
+        settings[2].draw(l, s.engine == .off ? "Cue only finds apps." : "Always the last result. Opens in your browser.")
         engines.draw(l, Engine.allCases.firstIndex(of: s.engine))
 
-        settings[3].draw(l, s.login == .unavailable ? "Only available when Cue runs as an app." : "Starts in the background when you log in.",
+        settings[3].draw(l, s.login == .unavailable ? "Only available when Cue runs as an app." : "",
                          problem: s.login == .needsApproval ? "Allow Cue under Login Items in System Settings to finish turning this on." : s.login == .unavailable ? "" : s.loginProblem)
         allow.isHidden = s.login != .needsApproval
         allow.draw(l, filled: true)
@@ -148,10 +147,10 @@ final class SettingsPage: PageView {
         // Only there when there is something to bring back.
         let n = s.hiddenApps.count
         settings[5].isHidden = n == 0
-        settings[5].draw(l, n == 1 ? "1 app is left out of the list." : "\(n) apps are left out of the list.")
-        show.draw(l, filled: true)
+        settings[5].draw(l)
+        show.draw(l, "Show \(n)", filled: true)
+        show.setAccessibilityLabel(n == 1 ? "Show the hidden app" : "Show the \(n) hidden apps")
 
-        line.fill = l.line
         let saved = s.saveProblem.isEmpty
         foot.edgeInsets.left = saved ? 16 : 24
         version.isHidden = !saved

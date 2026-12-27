@@ -12,13 +12,20 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/launcher-dark.png">
-    <img src="docs/launcher-light.png" width="726" alt="Cue showing the apps that match “fi”">
+    <img src="docs/launcher-light.png" width="726" alt="Cue, with a search field over a row of eight app icons">
   </picture>
 </p>
 
-Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere, type part of an app's name, and press <kbd>Return</kbd>. Any part of the name works: `studio` finds Visual Studio Code. So do its initials, `vsc`. Accents don't matter: `cafe` finds Café.
+Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere and your favorite and recent apps are there, a key away. For any other, type part of an app's name, and press <kbd>Return</kbd>. Any part of the name works: `studio` finds Visual Studio Code. So do its initials, `vsc`. Accents don't matter: `cafe` finds Café.
 
-Cue also works out sums, and searches the web for what isn't an app.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/search-dark.png">
+    <img src="docs/search-light.png" width="726" alt="Cue showing the apps that match “fi”, and a web search for it below them">
+  </picture>
+</p>
+
+Cue also works out sums and searches the web.
 
 ## Install
 
@@ -31,10 +38,11 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 | Keys | |
 | --- | --- |
 | <kbd>⌥</kbd> <kbd>Space</kbd> | Open or close Cue |
-| <kbd>↑</kbd> <kbd>↓</kbd> | Choose an app |
-| <kbd>Return</kbd> | Open it |
-| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>8</kbd> | Open one of eight apps, counted from the first in sight. Hold <kbd>⌘</kbd> to see their numbers |
-| <kbd>⌥</kbd> <kbd>↑</kbd>, <kbd>⌥</kbd> <kbd>↓</kbd> | Move the selected favorite up or down |
+| <kbd>←</kbd> <kbd>→</kbd> | Choose an icon |
+| <kbd>↓</kbd> | List all your apps, then <kbd>↑</kbd> <kbd>↓</kbd> to choose one |
+| <kbd>Return</kbd> | Open it, or switch to it |
+| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>8</kbd> | Open one of the eight in sight. Hold <kbd>⌘</kbd> to see their numbers |
+| <kbd>⌥</kbd> <kbd>←</kbd>, <kbd>⌥</kbd> <kbd>→</kbd> | Move the selected favorite along the row |
 | <kbd>⌘</kbd> <kbd>K</kbd> | More actions for the selected app |
 | <kbd>⌘</kbd> <kbd>Return</kbd> | Show it in Finder |
 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>C</kbd> | Copy its path |
@@ -44,24 +52,24 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/numbers-dark.png">
-    <img src="docs/numbers-light.png" width="726" alt="Cue while ⌘ is held down, with the keys ⌘1 to ⌘7 beside the apps">
+    <img src="docs/numbers-light.png" width="726" alt="Cue while ⌘ is held down, with the numbers 1 to 8 on the icons">
   </picture>
 </p>
 
-Cue opens on the last five apps you opened with it, with your favorites above them and all your apps below. That list stays on your Mac, with your settings.
+The row holds eight apps: up to six favorites, then the apps you opened last with Cue. If that leaves room, apps that are already open fill it. A dot marks the ones that are open. Your recent apps stay on your Mac, with your settings.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/favorites-dark.png">
-    <img src="docs/favorites-light.png" width="726" alt="Favorites above the recent apps, the alias “code” beside Visual Studio Code, and the actions for Notes: add to favorites, set alias and hide">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/actions-dark.png">
+    <img src="docs/actions-light.png" width="726" alt="The actions for Messages, below its icon: switch to, show in Finder, copy path, add to favorites, set alias, hide and quit">
   </picture>
 </p>
 
-To make the list your own, select an app and press <kbd>⌘</kbd> <kbd>K</kbd>:
+To make Cue your own, right-click an app, or select it and press <kbd>⌘</kbd> <kbd>K</kbd>:
 
-- **Add to Favorites** keeps it at the top. To change their order, select one there and press <kbd>⌥</kbd> <kbd>↑</kbd> or <kbd>⌥</kbd> <kbd>↓</kbd>.
+- **Add to Favorites** keeps it at the start of the row. To change their order, select one and press <kbd>⌥</kbd> <kbd>←</kbd> or <kbd>⌥</kbd> <kbd>→</kbd>. With more than six, they are all listed above your other apps too, where <kbd>⌥</kbd> <kbd>↑</kbd> and <kbd>⌥</kbd> <kbd>↓</kbd> move them.
 - **Set alias…** gives it a short name of yours. The app shows up as you type it, and comes first once you have typed it all.
-- **Hide** takes it out of the list. Hidden apps are listed in the settings, where you can bring them back. Typing an app's full name finds it too.
+- **Hide** takes it out of Cue. Hidden apps are listed in the settings, where you can bring them back. Typing an app's full name finds it too.
 
 Type a sum, such as `18*24` or `(3+4)/2`, and press <kbd>Return</kbd> to copy the answer. Cue knows `+`, `-`, `*`, `/`, `^`, `%` and brackets, and `200+10%` is 220, as on a calculator.
 
@@ -72,7 +80,7 @@ Type a sum, such as `18*24` or `(3+4)/2`, and press <kbd>Return</kbd> to copy th
   </picture>
 </p>
 
-When no app matches what you typed, <kbd>Return</kbd> searches the web for it in your browser. Nothing is sent until you press it.
+The last result is always a web search for what you typed, which opens in your browser. Nothing is sent until you choose it.
 
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 
@@ -93,7 +101,7 @@ Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
 - **Theme:** light, dark, or the same as your Mac.
 - **Web search:** Google, DuckDuckGo or Bing, or off if Cue should only find apps.
 - **Open at login:** move Cue to Applications before turning this on.
-- **Check for updates:** Cue looks on GitHub once a day. When there is a new version, a small Q pulses in the corner. Click it to see what's new, then update or say not now. Nothing is installed unless you say yes.
+- **Check for updates:** Cue looks on GitHub once a day. When there is a new version, Cue says so beside the search field. Click that to see what's new, then update or say not now. Nothing is installed unless you say yes.
 - **Hidden apps:** the apps you left out of the list, each with a button to bring it back. Only there once you have hidden one.
 
 Click the version at the bottom to see what's new in it.

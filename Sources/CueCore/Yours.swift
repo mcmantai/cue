@@ -36,12 +36,15 @@ extension Launcher {
         let on = favorite(path)
         prefs.favorites.removeAll { $0 == path }
         if !on { prefs.favorites.append(path) }
-        settle(on ? "Removed from Favorites" : "Added to Favorites")
         refilter()
+        settle(on ? "Removed from Favorites" : shownBeyond(path) ? "Added to Favorites. It is under All apps, as the row is full." : "Added to Favorites")
         select(path)
     }
 
-    /// Changes places with the favorite above or below it in the list. One whose app is gone keeps its place.
+    /// Whether this favorite is one there is no room for in the row of icons.
+    private func shownBeyond(_ path: String) -> Bool { prefs.favorites.filter { !hidden($0) && find($0) != nil }.firstIndex(of: path).map { $0 >= Self.mostFavorites } ?? false }
+
+    /// Changes places with the favorite beside it. One whose app is gone keeps its place.
     func moveFavorite(_ by: Int) {
         let to = selected + by
         guard selected < favorites && (0..<favorites).contains(to),

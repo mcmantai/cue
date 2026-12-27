@@ -1,29 +1,28 @@
 import AppKit
 import CueCore
 
-/// A search field over the apps that match. The field is also where an alias is typed.
+/// A search field over a row of icons, or over the apps that match. The field is also where an alias is typed.
 final class SearchPage: Box, NSTextFieldDelegate {
     private let launcher: Launcher
     let field = NSTextField()
-    private let mark = Mark(24), icon = NSImageView(), lines = [Box(radius: 0), Box(radius: 0)]
-    let results: Results
-    private let none = label(14)
-    private let foot = NSStackView(), hint: Press, hintMark = Mark(14), hintText = label(12), said = label(12)
-    private let save: Button, cancel: Button, actions: Button, settings: Button
-    private let more: ActionsMenu
+    private let mark = Mark(24), picture = NSImageView()
+    let icons: IconRow, results: Results
+    private let none = label(14), said = label(13)
+    /// What is right of the field: other places to go, or what to do with the alias.
+    private let tools = NSStackView(), dev = label(12), hint: Button, all: Button, settings: Press, gear = NSImageView()
+    private let save: Button, cancel: Button
+    let more: ActionsMenu
 
     init(_ s: Launcher) {
         launcher = s
+        icons = IconRow(s)
         results = Results(s)
         more = ActionsMenu(s)
-        hint = Press("Update", radius: 6) { s.send(.openUpdate) }
-        func small(_ name: String, _ keys: [String], _ message: Message) -> Button {
-            Button(name, pad: 6, radius: 6, size: 12, weight: .regular, keys: keys) { s.send(message) }
-        }
-        save = small("Save", ["↩"], .saveAlias)
-        cancel = small("Cancel", ["esc"], .leaveAlias)
-        actions = small("Actions", ["⌘", "K"], .actions)
-        settings = small("Settings", ["⌘", ","], .openSettings)
+        hint = Button("Update", radius: 14, weight: .semibold) { s.send(.openUpdate) }
+        all = Button("All apps", height: 32, pad: 8, radius: 9) { s.send(.showAll(!s.all)) }
+        settings = Press("Settings", radius: 9) { s.send(.openSettings) }
+        save = Button("Save", height: 30) { s.send(.saveAlias) }
+        cancel = Button("Cancel", height: 30) { s.send(.leaveAlias) }
         super.init(frame: .zero)
 
         field.isBordered = false
@@ -36,75 +35,88 @@ final class SearchPage: Box, NSTextFieldDelegate {
         if #available(macOS 15.2, *) { field.allowsWritingTools = false }
         field.isAutomaticTextCompletionEnabled = false
         field.delegate = self
-        hint.fill(with: row([hintMark, hintText], gap: 7, left: 6, right: 6).hugging())
-        _ = hint.fixed(height: 28)
-        foot.spacing = 8
-        foot.alignment = .centerY
-        foot.distribution = .fill
-        for v in [hint, said.filling(), save, cancel, actions, settings] { foot.addArrangedSubview(v) }
-        // The menu lies over everything else.
-        for v in [mark, icon, field, results, none, foot] + lines + [more] { addSubview(v) }
-        for v in [mark, foot] { v.translatesAutoresizingMaskIntoConstraints = true }
+        gear.image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
+        settings.fill(with: gear)
+        dev.stringValue = "Cue Dev"
+        tools.spacing = 6
+        tools.alignment = .centerY
+        tools.distribution = .fill
+        for v in [dev, hint, all, settings.fixed(width: 36, height: 32), cancel, save] { tools.addArrangedSubview(v) }
+        // What covers the launcher while the menu is open lies over everything else.
+        for v in [mark, picture, field, tools, icons, results, none, said, more] { addSubview(v) }
+        for v in [mark, tools] { v.translatesAutoresizingMaskIntoConstraints = true }
     }
     required init?(coder: NSCoder) { fatalError() }
 
     override func layout() {
         super.layout()
-        let w = bounds.width, h = bounds.height, top = Launcher.top
-        mark.frame = CGRect(x: 22, y: 24, width: 24, height: 24)
-        icon.frame = CGRect(x: 20, y: 22, width: 28, height: 28)
+        let w = bounds.width, top = Launcher.top, talks = !said.isHidden
+        let h = bounds.height - (talks ? Launcher.said : 0)
+        mark.frame = CGRect(x: 22, y: 22, width: 24, height: 24)
+        picture.frame = CGRect(x: 20, y: 20, width: 28, height: 28)
+        let beside = tools.fittingSize.width
+        tools.frame = CGRect(x: w - 14 - beside, y: 16, width: beside, height: 36)
         let size = field.fittingSize.height
-        field.frame = CGRect(x: 58, y: (36 - size / 2).rounded(), width: w - 78, height: size)
-        lines[0].frame = CGRect(x: 0, y: top, width: w, height: 1)
-        lines[1].frame = CGRect(x: 0, y: h - 37, width: w, height: 1)
-        results.frame = CGRect(x: 8, y: top + 9, width: w - 16, height: h - top - 54)
-        let said = none.fittingSize
-        none.frame = CGRect(x: (w - said.width) / 2, y: (top + 1 + h - 37 - said.height) / 2, width: said.width, height: said.height)
-        foot.frame = CGRect(x: 0, y: h - 36, width: w, height: 36)
+        field.frame = CGRect(x: 58, y: (34 - size / 2).rounded(), width: w - 58 - beside - 26, height: size)
+        icons.frame = CGRect(x: 0, y: top, width: w, height: Launcher.strip)
+        results.frame = CGRect(x: 8, y: top, width: w - 16, height: h - top - Launcher.foot)
+        let empty = none.fittingSize
+        none.frame = CGRect(x: (w - empty.width) / 2, y: top + (h - top - Launcher.foot - empty.height) / 2, width: empty.width, height: empty.height)
+        said.frame = CGRect(x: 22, y: h + 2, width: w - 44, height: said.fittingSize.height)
         more.frame = bounds
     }
 
-    func draw(_ l: Look) {
-        let s = launcher, naming = !s.naming.isEmpty
-        mark.isHidden = naming
-        mark.draw(l)
-        icon.isHidden = !naming
-        if naming { icon.image = CueApp.icon(of: s.naming) }
-        drawField(l, naming ? s.draft : s.query, hint: naming ? s.aboutAlias : "Search apps")
-        for line in lines { line.fill = l.line }
+    /// Where the selected app is, from the top left of the window. Its colour comes from there.
+    var spot: CGPoint {
+        let s = launcher
+        if s.inRow { return CGPoint(x: s.found.isEmpty ? 0 : s.tile(s.selected).midX, y: Launcher.top + 44) }
+        return CGPoint(x: 110, y: Launcher.top + s.above(s.selected + 1) - s.offset - Launcher.row / 2)
+    }
 
-        results.isHidden = s.found.isEmpty
+    func draw(_ l: Look) {
+        let s = launcher, naming = !s.naming.isEmpty, hinting = s.hinting && !naming && s.query.isEmpty
+        mark.isHidden = naming
+        // The Q of an update pulses.
+        mark.draw(l, still: s.calm || !hinting)
+        picture.isHidden = !naming
+        if naming { picture.image = CueApp.icon(of: s.naming) }
+        drawField(l, naming ? s.draft : s.query, hint: naming ? s.aboutAlias : s.engine == .off ? "Apps or math" : "Apps, math or the web")
+
+        icons.draw(l)
+        results.isHidden = s.inRow || s.found.isEmpty
         none.isHidden = !s.found.isEmpty
         let typed = s.query.trimmingCharacters(in: .whitespaces)
         none.say(s.apps.isEmpty ? "No apps found" : typed.isEmpty ? "Every app is hidden" : "No apps match “\(typed)”", l.soft)
-        needsLayout = true
-        layoutSubtreeIfNeeded()
-        results.draw(l)
+        let saying = s.saying
+        said.isHidden = saying.text.isEmpty
+        said.say(saying.text, saying.bad ? l.bad : l.soft)
 
         // Cue Dev says so, to tell it from the released Cue, which has nothing here.
-        let hinting = s.hinting && !naming && s.note.isEmpty
-        foot.edgeInsets = .init(top: 0, left: hinting ? 14 : 24, bottom: 0, right: 12)
+        dev.isHidden = !s.dev || hinting || naming || !s.query.isEmpty
+        dev.textColor = l.soft
         hint.isHidden = !hinting
-        hint.hover = l.hover
-        hintMark.draw(l, still: s.calm || !hinting)
-        hintText.say(s.work == .installing ? "Updating…" : "\(s.newest) is ready", l.soft)
-        hint.setAccessibilityLabel(hintText.stringValue)
-        if s.launchProblem.isEmpty { said.say(naming ? s.aboutAlias : !s.note.isEmpty ? s.note : s.dev && !hinting ? "Cue Dev" : "", l.soft) }
-        else { said.say(s.launchProblem, l.bad) }
+        hint.draw(l, s.work == .installing ? "Updating…" : "\(s.newest) is ready", filled: true)
+        all.isHidden = naming || !(s.inRow || s.all)
+        all.draw(l, s.all ? "Back" : "All apps")
+        settings.isHidden = naming
+        settings.hover = l.hover
+        gear.contentTintColor = l.soft
         save.isHidden = !naming
         cancel.isHidden = !naming
-        actions.isHidden = naming || s.target == nil
-        settings.isHidden = naming
         let removes = naming && s.draft.trimmingCharacters(in: .whitespaces).isEmpty && !s.alias(s.naming).isEmpty
-        save.draw(l, removes ? "Remove" : "Save")
-        for b in [cancel, actions, settings] { b.draw(l) }
+        save.draw(l, removes ? "Remove" : "Save", filled: true)
+        cancel.draw(l)
+
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        if !results.isHidden { results.draw(l) }
         more.draw(l)
     }
 
     /// Typing goes on where it was, so the text is only set when it isn't what was typed.
     private func drawField(_ l: Look, _ text: String, hint: String) {
         field.textColor = l.text
-        field.placeholderAttributedString = NSAttributedString(string: hint, attributes: [.font: field.font!, .foregroundColor: l.soft])
+        field.placeholderAttributedString = NSAttributedString(string: hint, attributes: [.font: NSFont.systemFont(ofSize: 26, weight: .medium), .foregroundColor: l.hint])
         field.setAccessibilityLabel(hint)
         if field.stringValue != text {
             field.stringValue = text

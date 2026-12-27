@@ -56,6 +56,7 @@ import Testing
     @Test func theUpdateIsFoundByTypingButIsNotListedAmongTheApps() {
         found()
         b.reopen()
+        b.all()
         #expect(s.found.count == 11 && !b.names.contains { $0.hasPrefix("Update") })
     }
 

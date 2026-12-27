@@ -32,13 +32,14 @@ import Testing
 
     @Test func typingGoesToTheSearchAndKeysToTheLauncher() {
         key(1, "s"); key(17, "t")
-        #expect(s.query == "st" && b.names == ["Visual Studio Code"])
+        #expect(s.query == "st" && b.name(0) == "Visual Studio Code")
         key(53)
         #expect(!s.shown && !window.panel.isVisible)
         s.send(.toggle)
         #expect(window.panel.isVisible && window.search.field.stringValue.isEmpty)
         key(125)
-        #expect(s.selected == 1)
+        key(125)
+        #expect(s.all && s.selected == 1)
         key(40, "k", .command)
         #expect(s.menu)
         // Behind the menu nothing is typed, and after it typing goes on where it was.
@@ -53,27 +54,53 @@ import Testing
     @Test func theWindowIsAsHighAsTheLauncherSays() {
         for q in ["", "ma", "zzz"] {
             s.send(.typed(q))
-            #expect(window.panel.frame == s.frame && window.search.field.stringValue == q)
+            #expect(window.panel.frame == s.frame(height: s.searchHeight) && window.search.field.stringValue == q)
         }
         s.send(.openSettings)
+        // A page is as high as what is on it, and its top stays put.
+        let settings = window.panel.frame
+        #expect(settings.height > 250 && settings.height < Launcher.height && settings.maxY == 20 + Launcher.height)
+        s.send(.openNotes)
+        s.send(.notes("One line."))
+        #expect(window.panel.frame.height < settings.height)
+        // A long one scrolls.
+        s.send(.notes((0..<60).map { "- Line \($0)" }.joined(separator: "\n")))
         #expect(window.panel.frame.height == Launcher.height)
+        s.send(.back)
+        #expect(window.panel.frame == s.frame(height: s.searchHeight))
+        s.send(.hide)
+    }
+
+    @Test func clickingAnIconOpensItsAppAndTheSpaceBesideItDoesNothing() {
+        s.prefs.favorites = ["/Applications/Safari.app"]
+        s.send(.typed(""))
+        #expect(b.names == ["Safari", "Mail"])
+        click(s.tile(1).maxX + 40, Launcher.top + 40)
+        #expect(s.shown)
+        click(s.tile(1).midX, Launcher.top + 40)
+        #expect(!s.shown && b.mac.asked.last == "open /Applications/Mail.app")
+        s.send(.toggle)
+        key(124)
+        #expect(s.selected == 1)
+        key(123)
+        #expect(s.selected == 0)
         s.send(.hide)
     }
 
     @Test func aClickOpensTheAppUnderItAndTheLinesAboveAppsDoNothing() {
-        s.prefs.favorites = ["/Applications/Safari.app"]
-        s.prefs.recent = ["/Applications/Mail.app"]
-        s.send(.typed(""))
-        let list = Launcher.top + 9
+        // One more than fit in the row, so that they are listed.
+        s.prefs.favorites = ["Safari", "Mail", "Maps", "Music", "Photos", "Preview", "Notes"].map { "/Applications/\($0).app" }
+        s.send(.showAll(true))
+        let list = Launcher.top
         click(200, list + Launcher.head / 2)
         #expect(s.shown)
-        // The third app, under the third line.
-        click(200, list + Launcher.head * 3 + Launcher.row * 2.5)
-        #expect(!s.shown && b.mac.asked.last == "open /Applications/Calendar.app")
+        // The third app.
+        click(200, list + Launcher.head + Launcher.row * 2.5)
+        #expect(!s.shown && b.mac.asked.last == "open /Applications/Maps.app")
     }
 
     @Test func theListScrollsWithTheSelection() {
-        for _ in 0..<9 { key(125) }
+        for _ in 0..<10 { key(125) }
         #expect(s.offset > 0 && window.search.results.contentView.bounds.minY == s.offset)
         window.search.results.contentView.scroll(to: CGPoint(x: 0, y: 40))
         #expect(s.offset == 40 && s.selected == 9)
@@ -85,6 +112,7 @@ import Testing
             window.hold(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: mods, timestamp: 0, windowNumber: window.panel.windowNumber,
                                          context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)!)
         }
+        s.send(.showAll(true))
         hold(.command)
         #expect(s.number(1) == 2)
         hold([.command, .shift])
@@ -119,13 +147,23 @@ import Testing
     }
 
     @Test func clicksOnTheMenuDoWhatTheySayAndBesideItCloseIt() {
+        let sheet = window.search.more.sheet
         key(40, "k", .command)
-        click(100, 200)
-        #expect(!s.menu && s.shown)
+        #expect(sheet.isVisible && sheet.parent === window.panel && sheet.frame.height == s.menuHeight)
+        click(300, 100)
+        #expect(!s.menu && s.shown && !sheet.isVisible)
+        // It goes with the search, too.
+        key(40, "k", .command)
+        s.send(.openSettings)
+        #expect(!sheet.isVisible)
+        s.send(.back)
         key(40, "k", .command)
         // The third action: copy path.
-        let top = window.panel.frame.height - Launcher.menuRise - s.menuHeight + Launcher.menuPad + Launcher.menuTitle
-        click(Launcher.width - 100, top + Launcher.menuItem * 2.5)
-        #expect(!s.shown && b.mac.asked.last == "copy /Applications/Calendar.app")
+        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let at = CGPoint(x: 100, y: s.menuHeight - Launcher.menuPad - Launcher.menuItem * 2.5)
+            sheet.sendEvent(NSEvent.mouseEvent(with: kind, location: at, modifierFlags: [], timestamp: 0, windowNumber: sheet.windowNumber, context: nil,
+                                               eventNumber: 0, clickCount: 1, pressure: 1)!)
+        }
+        #expect(!s.shown && !sheet.isVisible && b.mac.asked.last == "copy /Applications/Mail.app")
     }
 }

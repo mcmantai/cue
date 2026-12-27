@@ -61,7 +61,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
-    func tableView(_ tableView: NSTableView, heightOfRow i: Int) -> CGFloat { Launcher.row + (shown[i].part == nil ? 0 : Launcher.head) }
+    func tableView(_ tableView: NSTableView, heightOfRow i: Int) -> CGFloat { launcher.found.indices.contains(i) ? launcher.rowHeight(i) : Launcher.row }
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row i: Int) -> NSView? {
         let id = NSUserInterfaceItemIdentifier("app")
@@ -92,7 +92,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         /// The app under the pointer, but not the line above it.
         private func app(at event: NSEvent) -> Int? {
             let at = convert(event.locationInWindow, from: nil), i = row(at: at)
-            return i >= 0 && at.y >= rect(ofRow: i).maxY - Launcher.row ? i : nil
+            return i >= 0 && at.y >= rect(ofRow: i).minY + (launcher.headed(i) ? Launcher.head : 0) ? i : nil
         }
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -104,6 +104,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         private var pressed: Int?
         override func mouseDown(with event: NSEvent) { pressed = app(at: event) }
         override func mouseUp(with event: NSEvent) { if let i = pressed, app(at: event) == i { launcher.send(.launch(i)) } }
+        override func rightMouseDown(with event: NSEvent) { if let i = app(at: event) { launcher.send(.actionsFor(i)) } }
     }
 }
 
@@ -111,30 +112,32 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
 final class ResultCell: NSView {
     private let launcher: Launcher
     private let part = label(12), name = label(16), aside = label(12)
-    private let back = Box(radius: 12), icon = NSImageView(), alias = Caps(), number = Caps()
-    private let enter = Box(radius: 8), enterKey = label(13, .semibold)
+    private let back = Box(radius: 12), icon = NSImageView(), alias = Caps(), dot = Box(radius: 2.5)
     private var index = 0
     /// The app's path, or the symbol of what isn't one.
     private var picture: String?
     private var on = false
+    /// Whether it is what a sum comes to, which is written large and needs no picture.
+    private var answer = false
 
     init(_ launcher: Launcher) {
         self.launcher = launcher
         super.init(frame: .zero)
-        enterKey.stringValue = "↩"
         icon.imageScaling = .scaleProportionallyUpOrDown
-        enter.addSubview(enterKey)
-        for v in [part, back, icon, name, aside, alias, number, enter] { addSubview(v) }
+        for v in [part, back, icon, name, dot, aside, alias] { addSubview(v) }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
     }
     required init?(coder: NSCoder) { fatalError() }
     override var isFlipped: Bool { true }
 
+    /// Where the row itself starts, below the line above it.
+    private var top: CGFloat { part.isHidden ? 0 : Launcher.head }
+
     /// The selected app's icon springs up a little, in room that is always there.
     private var iconFrame: CGRect {
         let size: CGFloat = on ? 33 : 28
-        return CGRect(x: 9 + (34 - size) / 2, y: bounds.height - Launcher.row + (Launcher.row - size) / 2, width: size, height: size)
+        return CGRect(x: 9 + (34 - size) / 2, y: top + (bounds.height - top - size) / 2, width: size, height: size)
     }
 
     func draw(_ i: Int, _ s: Launcher, _ l: Look, moving: Bool) {
@@ -154,23 +157,21 @@ final class ResultCell: NSView {
         }
         icon.contentTintColor = app == nil ? l.text : nil
         icon.alphaValue = hidden ? 0.55 : 1
-        name.font = .systemFont(ofSize: 16, weight: on ? .semibold : .medium)
+        if case .answer = row { answer = true } else { answer = false }
+        icon.isHidden = answer
+        name.font = .systemFont(ofSize: answer ? 44 : 16, weight: on || answer ? .semibold : .medium)
         name.say(title, l.text)
-        // What to know about the row: that the app is hidden, or what Return does when it opens nothing.
-        let word = if case .answer = row { "Copy" } else { hidden && !naming ? "Hidden" : "" }
+        dot.isHidden = !s.isOpen(i) || naming
+        dot.fill = l.text
+        // What to know about the row: the key that opens it while ⌘ is held down, or that the app is hidden and what Return does.
+        let n = s.number(i)
+        let word = naming ? "" : n.map { "⌘\($0)" } ?? [hidden ? "Hidden" : "", on ? "\(s.verb(i)) ↩" : ""].filter { !$0.isEmpty }.joined(separator: "  ·  ")
         aside.isHidden = word.isEmpty
         aside.say(word, l.soft)
         let own = naming ? "" : app.map { s.alias($0.path) } ?? ""
         alias.isHidden = own.isEmpty
         if !own.isEmpty { alias.draw(l, [own]) }
-        // While ⌘ is held down, what to press with it takes the place of Return.
-        let n = s.number(i)
-        number.isHidden = n == nil
-        if let n { number.draw(l, ["⌘", "\(n)"]) }
-        enter.isHidden = !on || naming || n != nil
-        enter.fill = l.key
-        enterKey.textColor = l.onKey
-        setAccessibilityLabel([title, own, word].filter { !$0.isEmpty }.joined(separator: ", "))
+        setAccessibilityLabel([title, s.isOpen(i) ? "open" : "", own, hidden ? "Hidden" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilitySelected(on)
 
         if moving && was != on && !s.still {
@@ -187,32 +188,28 @@ final class ResultCell: NSView {
         switch row {
         case .app: ""
         case .update: "arrow.down.circle"
-        case .answer: "equal.circle"
-        case .web: "magnifyingglass"
+        case .answer: "equal"
+        case .web: "globe"
         }
     }
 
     override func layout() {
         super.layout()
-        let top = bounds.height - Launcher.row, mid = top + Launcher.row / 2
+        let top = top, mid = (top + bounds.height) / 2
         func put(_ v: NSView, _ x: CGFloat, _ size: CGSize) { v.frame = CGRect(x: x, y: (mid - size.height / 2).rounded(), width: size.width, height: size.height) }
         part.frame = CGRect(x: 10, y: (top - part.fittingSize.height) / 2, width: bounds.width - 20, height: part.fittingSize.height)
-        back.frame = CGRect(x: 0, y: top, width: bounds.width, height: Launcher.row)
+        back.frame = CGRect(x: 0, y: top, width: bounds.width, height: bounds.height - top)
         if !(icon.layer?.animationKeys()?.isEmpty == false) && icon.frame.minY != iconFrame.minY { icon.frame = iconFrame }
-        var right = bounds.width - 11
-        if !enter.isHidden {
-            put(enter, right - 28, CGSize(width: 28, height: 24))
-            let k = enterKey.fittingSize
-            enterKey.frame = CGRect(x: (28 - k.width) / 2, y: (24 - k.height) / 2, width: k.width, height: k.height)
-            right -= 37
-        }
-        for v in [number, alias, aside] where !v.isHidden {
+        var right = bounds.width - 14
+        for v in [aside, alias] where !v.isHidden {
             let size = v.fittingSize
             put(v, right - size.width, size)
             right -= size.width + 9
         }
         // A label's text starts a little inside it.
-        put(name, 50, CGSize(width: right - 50, height: name.fittingSize.height))
+        let left: CGFloat = answer ? 12 : 50, size = name.fittingSize, width = min(size.width, right - left - (dot.isHidden ? 0 : 14))
+        put(name, left, CGSize(width: width, height: size.height))
+        put(dot, left + width + 7, CGSize(width: 5, height: 5))
     }
 
     override func accessibilityPerformPress() -> Bool { launcher.send(.launch(index)); return true }
