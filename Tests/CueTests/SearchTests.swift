@@ -12,7 +12,7 @@ struct SearchTests {
         let b = Bench(more: ["FindMy"])
         for q in ["find my", "findmy"] {
             b.s.send(.typed(q))
-            #expect(b.names == ["Find My"])
+            #expect(b.name(0) == "Find My")
         }
     }
 

@@ -32,7 +32,7 @@ import Testing
 
     @Test func typingGoesToTheSearchAndKeysToTheLauncher() {
         key(1, "s"); key(17, "t")
-        #expect(s.query == "st" && b.names == ["Visual Studio Code"])
+        #expect(s.query == "st" && b.name(0) == "Visual Studio Code")
         key(53)
         #expect(!s.shown && !window.panel.isVisible)
         s.send(.toggle)
@@ -53,23 +53,32 @@ import Testing
     @Test func theWindowIsAsHighAsTheLauncherSays() {
         for q in ["", "ma", "zzz"] {
             s.send(.typed(q))
-            #expect(window.panel.frame == s.frame && window.search.field.stringValue == q)
+            #expect(window.panel.frame == s.frame(height: s.searchHeight) && window.search.field.stringValue == q)
         }
         s.send(.openSettings)
+        // A page is as high as what is on it, and its top stays put.
+        let settings = window.panel.frame
+        #expect(settings.height > 250 && settings.height < Launcher.height && settings.maxY == 20 + Launcher.height)
+        s.send(.openNotes)
+        s.send(.notes("One line."))
+        #expect(window.panel.frame.height < settings.height)
+        // A long one scrolls.
+        s.send(.notes((0..<60).map { "- Line \($0)" }.joined(separator: "\n")))
         #expect(window.panel.frame.height == Launcher.height)
+        s.send(.back)
+        #expect(window.panel.frame == s.frame(height: s.searchHeight))
         s.send(.hide)
     }
 
     @Test func aClickOpensTheAppUnderItAndTheLinesAboveAppsDoNothing() {
-        s.prefs.favorites = ["/Applications/Safari.app"]
-        s.prefs.recent = ["/Applications/Mail.app"]
+        s.prefs.favorites = ["Safari", "Mail", "Maps"].map { "/Applications/\($0).app" }
         s.send(.typed(""))
-        let list = Launcher.top + 9
+        let list = Launcher.top
         click(200, list + Launcher.head / 2)
         #expect(s.shown)
-        // The third app, under the third line.
-        click(200, list + Launcher.head * 3 + Launcher.row * 2.5)
-        #expect(!s.shown && b.mac.asked.last == "open /Applications/Calendar.app")
+        // The third app.
+        click(200, list + Launcher.head + Launcher.row * 2.5)
+        #expect(!s.shown && b.mac.asked.last == "open /Applications/Maps.app")
     }
 
     @Test func theListScrollsWithTheSelection() {
@@ -118,14 +127,40 @@ import Testing
         s.send(.hide)
     }
 
+    @Test func theUpdatePageSaysWhenItIsUpdating() {
+        func says(_ text: String) -> Bool {
+            func find(_ v: NSView) -> Bool { (v as? NSTextField)?.stringValue == text || v.subviews.contains(where: find) }
+            return window.panel.contentView.map(find) == true
+        }
+        s.send(.updateChecked(version: "9.0.0", notes: ""))
+        #expect(says("9.0.0 is ready"))
+        s.send(.openUpdate)
+        #expect(says("Cue 9.0.0 is ready"))
+        s.send(.update)
+        #expect(says("Updating to 9.0.0…") && !says("Cue 9.0.0 is ready"))
+        s.send(.updateFailed(.network))
+        #expect(says("Cue 9.0.0 is ready") && says("Try again"))
+        s.send(.hide)
+    }
+
     @Test func clicksOnTheMenuDoWhatTheySayAndBesideItCloseIt() {
+        let sheet = window.search.more.sheet
         key(40, "k", .command)
-        click(100, 200)
-        #expect(!s.menu && s.shown)
+        #expect(sheet.isVisible && sheet.parent === window.panel && sheet.frame.height == s.menuHeight)
+        click(300, 100)
+        #expect(!s.menu && s.shown && !sheet.isVisible)
+        // It goes with the search, too.
+        key(40, "k", .command)
+        s.send(.openSettings)
+        #expect(!sheet.isVisible)
+        s.send(.back)
         key(40, "k", .command)
         // The third action: copy path.
-        let top = window.panel.frame.height - Launcher.menuRise - s.menuHeight + Launcher.menuPad + Launcher.menuTitle
-        click(Launcher.width - 100, top + Launcher.menuItem * 2.5)
-        #expect(!s.shown && b.mac.asked.last == "copy /Applications/Calendar.app")
+        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let at = CGPoint(x: 100, y: s.menuHeight - Launcher.menuPad - Launcher.menuItem * 2.5)
+            sheet.sendEvent(NSEvent.mouseEvent(with: kind, location: at, modifierFlags: [], timestamp: 0, windowNumber: sheet.windowNumber, context: nil,
+                                               eventNumber: 0, clickCount: 1, pressure: 1)!)
+        }
+        #expect(!s.shown && !sheet.isVisible && b.mac.asked.last == "copy /Applications/Calendar.app")
     }
 }

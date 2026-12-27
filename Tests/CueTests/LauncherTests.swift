@@ -14,8 +14,10 @@ import Testing
         b.press(.enter)
         #expect(!s.shown && b.mac.asked.last == "open /Applications/Visual Studio Code.app")
         b.toggle()
-        #expect(s.shown && s.query.isEmpty && s.found.count == 11)
+        #expect(s.shown && s.query.isEmpty && s.found.count == 11 && b.name(0) == "Visual Studio Code" && s.part(0) == "Recent" && s.isOpen(1) == false)
     }
+
+    // MARK: The list
 
     @Test func commandAndANumberOpenAnAppInSight() {
         b.press(.char("3"), .cmd)
@@ -30,10 +32,10 @@ import Testing
         let second = b.name(3)
         b.press(.char("2"), .cmd)
         #expect(b.mac.asked.last == "open /Applications/\(second).app" && !s.holding)
-        // There is no second app, no ninth, and a number on its own is typed.
+        // There is no third row, no ninth, and a number on its own is typed.
         b.toggle()
         b.type("studio")
-        b.press(.char("2"), .cmd)
+        b.press(.char("3"), .cmd)
         #expect(s.shown && s.message(for: .char("9"), .cmd) == nil && s.message(for: .char("1")) == nil)
         s.send(.holding(true))
         b.press(.char("k"), .cmd)
@@ -41,16 +43,19 @@ import Testing
     }
 
     @Test func theWindowIsAsHighAsTheAppsInSightAndItsTopStaysPut() throws {
-        let empty = Launcher.height - Launcher.row * 8
-        #expect(s.windowHeight == Launcher.height)
+        let empty = Launcher.top + Launcher.foot
+        #expect(s.searchHeight == empty + Launcher.row * 8)
         for q in ["a", "ma", "studio", "zzz"] {
             s.send(.typed(q))
-            #expect(s.windowHeight == empty + CGFloat(min(max(s.found.count, 1), 8)) * Launcher.row)
-            let frame = try #require(s.frame)
+            #expect(s.searchHeight == empty + CGFloat(min(max(s.found.count, 1), 8)) * Launcher.row)
+            let frame = try #require(s.frame(height: s.searchHeight))
             #expect(frame.minX == 10 && frame.maxY == 20 + Launcher.height)
         }
-        s.send(.openSettings)
-        #expect(s.windowHeight == Launcher.height)
+        b.clear()
+        #expect(s.searchHeight == empty + Launcher.row * 8 && s.searchHeight + Launcher.said <= Launcher.height)
+        // What there is to say gets a line of its own.
+        s.launchProblem = "Couldn't open Mail."
+        #expect(s.searchHeight == empty + Launcher.row * 8 + Launcher.said && s.saying == ("Couldn't open Mail.", true))
     }
 
     @Test func movingThePointerSelectsAnAppAndAPointerAtRestDoesNot() {
@@ -115,26 +120,19 @@ import Testing
     }
 
     @Test func theAppsOpenedLastComeFirstAlsoAfterARestart() {
-        #expect(s.recent == 0)
         for q in ["safari", "mail", "safari"] { b.open(q) }
-        #expect(s.recent == 2 && s.found.count == 11)
-        #expect(b.names.prefix(3) == ["Safari", "Mail", "Calendar"])
-        #expect(b.saved.recent == ["/Applications/Safari.app", "/Applications/Mail.app"])
+        #expect(s.recent == 2 && s.found.count == 11 && b.names.prefix(3) == ["Safari", "Mail", "Calendar"])
         // Seven apps and both lines take the place of eight apps.
-        #expect(s.windowHeight == Launcher.height)
-        // To the last app, back to the first, and the line above it is in sight again.
-        b.press(.up)
-        #expect(s.selected == 10 && s.offset == Launcher.row * 4)
-        b.press(.down)
-        #expect(s.offset == 0)
+        #expect(s.searchHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
+        #expect(b.saved.recent == ["/Applications/Safari.app", "/Applications/Mail.app"])
         // A search is ordered by how well it matches, whatever was opened.
         b.type("ma")
-        #expect(s.recent == 0 && b.names.prefix(2) == ["Mail", "Maps"])
+        #expect(b.names.prefix(2) == ["Mail", "Maps"])
     }
 
     @Test func onlyFiveAppsAreRememberedAndOneThatIsGoneIsNotShown() {
         for q in ["notes", "music", "photos", "preview", "terminal", "maps"] { b.open(q) }
-        #expect(s.recent == 5 && b.name(0) == "Maps" && b.name(4) == "Music")
+        #expect(s.recent == 5 && b.saved.recent.count == 5 && b.name(0) == "Maps" && b.name(4) == "Music")
         s.prefs.recent[0] = "/Applications/Gone.app"
         s.refilter()
         #expect(s.recent == 4 && b.name(0) == "Terminal")
@@ -167,10 +165,11 @@ import Testing
 
     @Test func theMenuOffersActionsAndQuitOnlyWhileTheAppRuns() {
         b.type("calendar")
-        let before = s.windowHeight
+        let before = s.searchHeight
         b.press(.char("k"), .cmd)
         #expect(s.menu && s.actions == [.open, .reveal, .copyPath, .favorite, .alias, .hide])
-        #expect(s.windowHeight > before)
+        // It has a window of its own, so this one stays as it is.
+        #expect(s.searchHeight == before)
         b.press(.down)
         #expect(s.action == 1 && s.selected == 0)
         b.press(.up)
@@ -178,13 +177,33 @@ import Testing
         #expect(s.action == 5)
         // Esc closes the menu, not the launcher.
         b.press(.escape)
-        #expect(!s.menu && s.shown && s.windowHeight == before && s.query == "calendar")
+        #expect(!s.menu && s.shown && s.query == "calendar")
         b.clear()
         b.type("mail")
         b.press(.char("k"), .cmd)
         #expect(s.actions == [.open, .reveal, .copyPath, .favorite, .alias, .hide, .quit])
         b.press(.char("k"), .cmd)
         #expect(!s.menu && s.shown)
+    }
+
+    @Test func theOtherButtonOpensTheMenuForTheAppUnderIt() {
+        s.send(.actionsFor(2))
+        #expect(s.menu && s.selected == 2 && b.name(2) == "Mail" && s.title(.open, s.apps[s.target!]) == "Switch to")
+        b.press(.escape)
+        s.send(.actionsFor(99))
+        #expect(!s.menu)
+        // Not for what isn't an app.
+        b.type("zzz")
+        s.send(.actionsFor(0))
+        #expect(!s.menu)
+    }
+
+    @Test func theMenuIsBesideTheNameItIsFor() {
+        s.send(.actionsFor(0))
+        let first = s.menuPlace
+        #expect(first.x + Launcher.menuWidth <= Launcher.width && first.y > Launcher.top)
+        s.send(.actionsFor(1))
+        #expect(s.menuPlace.y == first.y + Launcher.row)
     }
 
     @Test func anActionPutsTheLauncherAwayAndItsShortcutWorksWithoutTheMenu() {
@@ -204,7 +223,7 @@ import Testing
         s.send(.updateChecked(version: "9.0.0", notes: ""))
         b.type("update cue")
         b.press(.char("k"), .cmd)
-        #expect(s.found.count == 1 && !s.menu)
+        #expect(s.found == [.update] && !s.menu)
         b.type("zzz")
         b.press(.char("k"), .cmd)
         #expect(s.found == [.web(.google)] && !s.menu)

@@ -22,6 +22,8 @@ public enum Message: Sendable {
     case pointAction(Int, CGPoint)
     /// Opens or closes the actions for the selected app.
     case actions
+    /// Opens them for this result, which was clicked with the other button.
+    case actionsFor(Int)
     case stepAction(Int)
     case runAction
     case act(Action)

@@ -33,6 +33,8 @@ public enum Why: Error, Sendable { case network, untrusted, system, place, insta
     /// What this Mac writes before the decimals of a number.
     var decimal: String { get }
     func running(_ path: String) -> Bool
+    /// Which of these apps are open, with a place in the Dock.
+    func running(among paths: [String]) -> Set<String>
     func quit(_ path: String)
 
     /// The name macOS shows for an app, which may not be its file's, or "".

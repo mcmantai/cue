@@ -15,9 +15,11 @@ import CoreGraphics
     public internal(set) var apps: [App] = []
     /// The rows of the list, best match first.
     public internal(set) var found: [Row] = []
-    /// How many of `found`, from the first, are favorites, and how many after those were opened lately.
+    /// How many of `found`, from the first, are favorites, and how many after those the list has under "Recent".
     public internal(set) var favorites = 0
-    public internal(set) var recent = 0
+    var recent = 0
+    /// Where the apps are that are open on this Mac, as of when the launcher was shown.
+    var live: Set<String> = []
     public internal(set) var query = ""
     public internal(set) var selected = 0
     /// How far down the list is scrolled.
@@ -147,12 +149,12 @@ import CoreGraphics
         case .moveFavorite(let by): moveFavorite(by)
         case .point(let i, let at): if moved(at) && !menu && found.indices.contains(i) { selected = i }
         case .pointAction(let i, let at): if moved(at) && actions.indices.contains(i) { action = i }
-        case .actions:
-            if menu { menu = false } else if let i = target {
-                running = mac.running(apps[i].path)
-                action = 0
-                menu = true
-            }
+        case .actions: if menu { menu = false } else { openMenu() }
+        case .actionsFor(let i):
+            guard found.indices.contains(i) && naming.isEmpty else { return }
+            selected = i
+            menu = false
+            openMenu()
         case .stepAction(let by): action = (action + by + actions.count) % actions.count
         case .runAction: act(actions[action])
         case .act(let a): act(a)
@@ -242,6 +244,13 @@ import CoreGraphics
         holding = false
     }
 
+    private func openMenu() {
+        guard let i = target else { return }
+        running = mac.running(apps[i].path)
+        action = 0
+        menu = true
+    }
+
     private func show() {
         opaque = mac.opaque
         still = mac.still
@@ -270,8 +279,8 @@ import CoreGraphics
     }
 
     /// Where the window goes. macOS measures from the bottom, so this moves up as the window shrinks and its top stays put.
-    public var frame: CGRect? {
-        place.map { CGRect(x: $0.x, y: $0.y + Self.height - windowHeight, width: Self.width, height: windowHeight) }
+    public func frame(height: CGFloat) -> CGRect? {
+        place.map { CGRect(x: $0.x, y: $0.y + Self.height - height, width: Self.width, height: height) }
     }
 
     /// Whether the pointer really moved. A list that changes under a pointer at rest may also report one, and

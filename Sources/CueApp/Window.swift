@@ -15,7 +15,7 @@ final class Window: NSObject, NSWindowDelegate {
     private let launcher: Launcher
     let panel: NSPanel = Panel(contentRect: CGRect(x: 0, y: 0, width: Launcher.width, height: Launcher.height),
                               styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
-    private let tint = Box(radius: 20)
+    private let tint = Box(radius: 20), wash = Wash()
     let search: SearchPage
     private var page: NSView?
     private var pages: [Page: PageView] = [:]
@@ -41,6 +41,9 @@ final class Window: NSObject, NSWindowDelegate {
         shape.layer!.masksToBounds = true
         shape.addSubview(glass)
         glass.autoresizingMask = [.width, .height]
+        wash.frame = tint.bounds
+        wash.autoresizingMask = [.width, .height]
+        tint.addSubview(wash)
         panel.contentView = shape
         glass.frame = shape.bounds
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [unowned self] event in take(event) ? nil : event }
@@ -84,7 +87,7 @@ final class Window: NSObject, NSWindowDelegate {
 
     private func drawOnce() {
         let s = launcher
-        guard s.shown, let frame = s.frame else {
+        guard s.shown else {
             // Hidden, the Q has to keep still too.
             if panel.isVisible {
                 drawPage()
@@ -93,9 +96,12 @@ final class Window: NSObject, NSWindowDelegate {
             return
         }
         panel.appearance = NSAppearance(named: s.dark ? .darkAqua : .aqua)
-        let resized = panel.frame.size != frame.size || !panel.isVisible
-        if panel.frame != frame { panel.setFrame(frame, display: false) }
+        // A page is as high as what is on it, which is only known once it is drawn.
+        if s.page == .search { fit(s.searchHeight) }
         drawPage()
+        if s.page != .search, let view = page as? PageView { fit(min(view.wanted, Launcher.height)) }
+        let resized = panel.frame.size != drawn || !panel.isVisible
+        drawn = panel.frame.size
         if !panel.isVisible {
             panel.orderFrontRegardless()
             panel.makeKey()
@@ -108,18 +114,34 @@ final class Window: NSObject, NSWindowDelegate {
         focus()
     }
 
+    /// The size the shadow was last drawn for.
+    private var drawn = CGSize.zero
+
+    private func fit(_ height: CGFloat) {
+        guard let frame = launcher.frame(height: height), panel.frame != frame else { return }
+        panel.setFrame(frame, display: false)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        page?.frame = tint.bounds
+        page?.layoutSubtreeIfNeeded()
+    }
+
     private func drawPage() {
         let s = launcher
         var look = Look(dark: s.dark, opaque: s.opaque)
         tint.fill = look.glass
+        look = look.accented(s.accent, dark: s.dark)
         if s.page == .search {
-            look = look.accented(s.accent, dark: s.dark)
+            // From where the colour was, but not from another page or from the last time.
+            let moving = page === search && panel.isVisible && !s.still
             put(search)
             search.draw(look)
+            wash.draw(look.wash, at: search.spot, moving: moving)
         } else {
+            search.more.close()
             let view = pages[s.page] ?? make(s.page)
             put(view)
             view.draw(look)
+            wash.draw(look.wash, at: CGPoint(x: 80, y: 0), moving: false)
         }
     }
 

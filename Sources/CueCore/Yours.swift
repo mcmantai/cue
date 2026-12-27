@@ -36,12 +36,12 @@ extension Launcher {
         let on = favorite(path)
         prefs.favorites.removeAll { $0 == path }
         if !on { prefs.favorites.append(path) }
-        settle(on ? "Removed from Favorites" : "Added to Favorites")
         refilter()
+        settle(on ? "Removed from Favorites" : "Added to Favorites")
         select(path)
     }
 
-    /// Changes places with the favorite above or below it in the list. One whose app is gone keeps its place.
+    /// Changes places with the favorite beside it. One whose app is gone keeps its place.
     func moveFavorite(_ by: Int) {
         let to = selected + by
         guard selected < favorites && (0..<favorites).contains(to),

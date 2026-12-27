@@ -27,6 +27,19 @@ extension Launcher {
         }
     }
 
+    /// What Return does with the row, in a word.
+    public func verb(_ i: Int) -> String {
+        switch found[i] {
+        case .app: isOpen(i) ? "Switch" : "Open"
+        case .update: "Update"
+        case .answer: "Copy"
+        case .web: "Search"
+        }
+    }
+
+    /// Whether row `i` is an app that is open on this Mac.
+    public func isOpen(_ i: Int) -> Bool { app(i).map { live.contains($0.path) } ?? false }
+
     /// Puts what isn't an app among the apps that match, given best first. An app whose whole name or alias
     /// was typed stays above everything else.
     func rows(_ matches: [Int]) -> [Row] {
@@ -39,6 +52,7 @@ extension Launcher {
         if let answer = Sums.answer(query, decimal: mac.decimal) {
             out.insert(.answer(answer), at: matches.count { exactly(apps[$0]) })
         }
+        // Only when there is nothing else to choose.
         if out.isEmpty && engine != .off { out = [.web(engine)] }
         return out
     }

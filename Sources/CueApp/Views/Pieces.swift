@@ -340,18 +340,19 @@ func scrolling(_ content: NSView, _ inset: NSEdgeInsets) -> NSScrollView {
         doc.trailingAnchor.constraint(equalTo: s.contentView.trailingAnchor),
         doc.topAnchor.constraint(equalTo: s.contentView.topAnchor),
     ])
-    s.setContentHuggingPriority(.init(1), for: .vertical)
-    s.setContentCompressionResistancePriority(.init(1), for: .vertical)
+    // As high as what is in it, while there is room.
+    let whole = s.heightAnchor.constraint(equalTo: doc.heightAnchor)
+    whole.priority = .init(240)
+    whole.isActive = true
     return s
 }
 
-/// A page other than the search: the way back and its name, what is on it, and a line and a footer below.
+/// A page other than the search: the way back and its name, and what is on it.
 class PageView: NSView {
     let launcher: Launcher
-    private let title = label(22, .medium)
+    private let title = label(24, .semibold)
     private let back: Press
     private let chevron = NSImageView()
-    private let line = rule()
 
     init(_ launcher: Launcher, back message: Message) {
         self.launcher = launcher
@@ -362,16 +363,21 @@ class PageView: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func lay(_ body: [NSView]) {
-        let head = row([back.fixed(width: 32, height: 32), title.filling()], gap: 6, left: 15, right: 20, height: Launcher.top)
-        fill(with: column([head, line] + body))
+    func lay(_ body: [NSView], headed: Bool = true) {
+        let head = row([back.fixed(width: 32, height: 32), title.filling()], gap: 8, left: 16, right: 24, height: 62)
+        fill(with: column((headed ? [head] : []) + body))
+    }
+
+    /// How high the page is with everything on it in sight.
+    var wanted: CGFloat {
+        layoutSubtreeIfNeeded()
+        return fittingSize.height.rounded(.up)
     }
 
     func draw(_ l: Look, _ name: String) {
         title.say(name, l.text)
         chevron.contentTintColor = l.soft
         back.hover = l.hover
-        line.fill = l.line
     }
 
     /// Draws what the launcher says now.
@@ -387,7 +393,7 @@ func aside(_ text: String, _ l: Look, _ more: [NSView] = []) -> NSView {
     all.spacing = 14
     all.translatesAutoresizingMaskIntoConstraints = false
     v.addSubview(all)
-    NSLayoutConstraint.activate([all.centerXAnchor.constraint(equalTo: v.centerXAnchor), all.centerYAnchor.constraint(equalTo: v.centerYAnchor)])
+    NSLayoutConstraint.activate([v.heightAnchor.constraint(greaterThanOrEqualToConstant: 110), all.centerXAnchor.constraint(equalTo: v.centerXAnchor), all.centerYAnchor.constraint(equalTo: v.centerYAnchor)])
     v.setContentHuggingPriority(.init(1), for: .vertical)
     return v
 }

@@ -20,6 +20,7 @@ import Testing
     func browse(_ url: URL) { asked.append("browse \(url.absoluteString)") }
     var decimal = "."
     func running(_ path: String) -> Bool { path == "/Applications/Mail.app" }
+    func running(among paths: [String]) -> Set<String> { Set(paths.filter(running)) }
     func quit(_ path: String) { asked.append("quit \(path)") }
     func appName(_ path: String) -> String { path == "/Applications/FindMy.app" ? "Find My" : "" }
     func iconColor(_ path: String) -> UInt32 { ["/Applications/Mail.app": 0x3399ff, "/Applications/Notes.app": 0xffcc00][path] ?? 0 }

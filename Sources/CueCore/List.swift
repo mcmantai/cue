@@ -1,17 +1,21 @@
 import CoreGraphics
 
-/// The list: what is in it, which one is selected, and how high the window is around it.
+/// The list: what is in it, which app is selected, and how high the window is around them.
 extension Launcher {
     public static let width: CGFloat = 680
     /// The search field's part of the window.
     public static let top: CGFloat = 66
-    /// The settings and the update page are always this high, and the search is with a full list.
+    /// The most the window is high.
     public static let height: CGFloat = 472
     public static let row: CGFloat = 44
-    /// The line that says "Favorites", "Recent" or "All apps", above the first app it is about. Two take the place of one app.
+    /// What a sum comes to is written large.
+    public static let answer: CGFloat = row * 2
+    /// The line that says "Favorites", "Recent" or "All apps", above the first app it is about.
     public static let head: CGFloat = row / 2
-    /// The search without its list: the field, the footer, the lines and the space around the list.
-    private static let edges: CGFloat = top + 54
+    /// Below the list.
+    public static let foot: CGFloat = 10
+    /// A line below everything else, that says what was done or went wrong.
+    public static let said: CGFloat = 32
     /// The most apps in sight.
     static let rows = 8
     /// How many of the apps opened lately are remembered.
@@ -20,19 +24,19 @@ extension Launcher {
     /// Whether app `i` in the list has a line above it that starts a part of the list.
     public func headed(_ i: Int) -> Bool {
         let first = favorites + recent
-        return first > 0 && (i == 0 || i == favorites || i == first)
+        return query.trimmed.isEmpty && naming.isEmpty && first > 0 && (i == 0 || i == favorites || i == first)
     }
 
     /// The name of the part of the list that starts at app `i`.
     public func part(_ i: Int) -> String { i < favorites ? "Favorites" : i < favorites + recent ? "Recent" : "All apps" }
 
-    public func rowHeight(_ i: Int) -> CGFloat { headed(i) ? Self.row + Self.head : Self.row }
+    public func rowHeight(_ i: Int) -> CGFloat {
+        if case .answer = found[i] { return Self.answer }
+        return headed(i) ? Self.row + Self.head : Self.row
+    }
 
     /// How far down the list app `i` starts, its line included.
-    func above(_ i: Int) -> CGFloat {
-        let lines = favorites + recent > 0 ? Set([0, favorites, favorites + recent]).count { $0 < i } : 0
-        return CGFloat(i) * Self.row + CGFloat(lines) * Self.head
-    }
+    public func above(_ i: Int) -> CGFloat { found.indices.prefix(i).reduce(0) { $0 + rowHeight($1) } }
 
     /// How high the list is on screen.
     var view: CGFloat { min(above(found.count), CGFloat(Self.rows) * Self.row) }
@@ -41,7 +45,14 @@ extension Launcher {
     var inSight: Int { min(found.count, favorites + recent > 0 ? Self.rows - 1 : Self.rows) }
 
     /// The app that ⌘1 opens: the first with at least half of it in sight.
-    var firstInSight: Int { found.indices.first { above($0) + rowHeight($0) - Self.row / 2 >= offset } ?? 0 }
+    var firstInSight: Int {
+        var end: CGFloat = 0
+        for i in found.indices {
+            end += rowHeight(i)
+            if end - Self.row / 2 >= offset { return i }
+        }
+        return 0
+    }
 
     /// The number that opens app `i` with ⌘, while that is held down.
     public func number(_ i: Int) -> Int? {
@@ -50,11 +61,13 @@ extension Launcher {
         return (1...Self.rows).contains(n) ? n : nil
     }
 
-    /// How high the window is: the search is as high as the apps in sight, with room for one line when there are none.
-    public var windowHeight: CGFloat {
-        if page != .search { return Self.height }
-        let list = Self.edges + max(Self.row, view)
-        return menu ? max(list, menuRoom) : list
+    /// What there is to say below everything else, and whether it is that something went wrong.
+    public var saying: (text: String, bad: Bool) { launchProblem.isEmpty ? (note, false) : (launchProblem, true) }
+
+    /// How high the window is with the search in it: as high as the apps in sight, with room for one line when there are none.
+    /// The other pages are as high as what is on them.
+    public var searchHeight: CGFloat {
+        Self.top + max(Self.row, view) + Self.foot + (saying.text.isEmpty ? 0 : Self.said)
     }
 
     /// The selected app's position in `apps`, or nil when what is selected isn't an app.
@@ -70,6 +83,7 @@ extension Launcher {
             let name = mac.appName(a.path)
             return name.isEmpty || name == a.name ? a : App(name: name, path: a.path, file: a.name)
         })
+        live = mac.running(among: apps.map(\.path))
     }
 
     func refilter() {
@@ -84,18 +98,20 @@ extension Launcher {
             return
         }
         // What isn't an app is found by typing, and isn't there to browse.
-        found = query.trimmed.isEmpty ? lead().map(Row.app) : rows(sift(Apps.search(apps, query)))
+        found = query.trimmed.isEmpty ? everything().map(Row.app) : rows(sift(Apps.search(apps, query)))
     }
 
-    /// Puts the favorites first, then the apps opened lately, the last one first. One that is gone or hidden is passed over.
-    private func lead() -> [Int] {
-        var order = prefs.favorites.filter { !hidden($0) }.compactMap(find)
-        favorites = order.count
-        for path in prefs.recent where recent < Self.mostRecent && !hidden(path) {
-            if let i = find(path), !order.contains(i) { order.append(i); recent += 1 }
+    private var shownFavorites: [Int] { prefs.favorites.filter { !hidden($0) }.compactMap(find) }
+
+    /// Every app: the favorites, then the last few opened, then the others by name.
+    private func everything() -> [Int] {
+        var first = shownFavorites
+        favorites = first.count
+        for i in prefs.recent.compactMap(find) where recent < Self.mostRecent && !first.contains(i) && !hidden(apps[i].path) {
+            first.append(i)
+            recent += 1
         }
-        let first = Set(order)
-        return order + apps.indices.filter { !first.contains($0) && !hidden(apps[$0].path) }
+        return first + apps.indices.filter { !first.contains($0) && !hidden(apps[$0].path) }
     }
 
     /// Puts the app whose alias was typed first. One whose alias is still being typed comes after the apps whose

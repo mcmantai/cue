@@ -62,7 +62,7 @@ import Testing
         b.reopen()
         for q in ["notes", "music", "photos", "preview", "terminal", "maps", "safari"] { b.open(q) }
         #expect(s.favorites == 1 && s.recent == 5 && b.name(1) == "Maps" && b.name(5) == "Music")
-        #expect(s.windowHeight == Launcher.height)
+        #expect(s.searchHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
     }
 
     @Test func withThreePartsTheListScrollsToItsEndAndBack() {

@@ -32,7 +32,9 @@ import Testing
 
     @Test func returnCopiesTheAnswer() {
         b.type("18*24")
-        #expect(s.found == [.answer("432")] && s.target == nil && s.accent == 0)
+        #expect(s.found == [.answer("432")] && s.verb(0) == "Copy" && s.target == nil && s.accent == 0)
+        // It is written large.
+        #expect(s.rowHeight(0) == Launcher.answer && s.above(1) == Launcher.answer)
         // It isn't an app, so it has no actions and no path.
         b.press(.char("k"), .cmd)
         b.press(.char("c"), [.cmd, .shift])
@@ -58,9 +60,9 @@ import Testing
         #expect(b.names == ["Mail", "4"])
     }
 
-    @Test func whatNoAppMatchesIsLookedUpOnTheWebOnReturn() {
+    @Test func theWebIsOnlySearchedWhenNothingElseMatches() {
         b.type(" c++ & café ")
-        #expect(b.names == ["Search Google for “c++ & café”"] && s.windowHeight == Launcher.height - Launcher.row * 7)
+        #expect(b.names == ["Search Google for “c++ & café”"] && s.verb(0) == "Search" && s.searchHeight == Launcher.top + Launcher.row + Launcher.foot)
         #expect(!b.mac.asked.contains { $0.hasPrefix("browse") })
         b.press(.enter)
         #expect(!s.shown && b.mac.asked.last == "browse https://www.google.com/search?q=c%2B%2B%20%26%20caf%C3%A9")
