@@ -87,7 +87,7 @@ import Testing
         b.clear()
         #expect(s.found.count == 10 && s.favorites == 0)
         b.type("mai")
-        #expect(s.found.isEmpty)
+        #expect(s.target == nil)
         b.type("l")
         #expect(b.name(0) == "Mail")
         b.press(.char("k"), .cmd)
@@ -151,7 +151,7 @@ import Testing
         #expect(b.names == ["Mail"])
         // More than the alias is something else.
         b.type("s")
-        #expect(s.found.isEmpty)
+        #expect(s.target == nil)
         // Found by its name and its alias, it is there once.
         b.clear()
         b.type("ph")
@@ -160,7 +160,7 @@ import Testing
         b.clear()
         s.prefs.hidden = ["/Applications/Mail.app"]
         b.type("tex")
-        #expect(s.found.isEmpty)
+        #expect(s.target == nil)
         b.type("t")
         #expect(b.name(0) == "Mail")
     }

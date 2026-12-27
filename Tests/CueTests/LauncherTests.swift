@@ -77,10 +77,11 @@ import Testing
         b.type("notes")
         #expect(s.accent == 0xffcc00)
         b.type("zzz")
-        #expect(s.found.isEmpty && s.accent == 0)
+        #expect(s.target == nil && s.accent == 0)
     }
 
     @Test func nothingMatchesAndReturnDoesNothing() {
+        s.send(.engine(.off))
         b.type("zzz")
         b.press(.down)
         b.press(.enter)
@@ -206,6 +207,6 @@ import Testing
         #expect(s.found.count == 1 && !s.menu)
         b.type("zzz")
         b.press(.char("k"), .cmd)
-        #expect(s.found.isEmpty && !s.menu)
+        #expect(s.found == [.web(.google)] && !s.menu)
     }
 }

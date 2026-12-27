@@ -59,6 +59,9 @@ public enum Apps {
         return apps.indices.compactMap { i in best(q, apps[i]).map { ($0.rawValue, apps[i].name.utf8.count, i) } }.sorted(by: <).map(\.2)
     }
 
+    /// Whether a search for `query` finds something with this name.
+    static func matches(_ name: String, _ query: String) -> Bool { place(plain(query.trimmed), name) != nil }
+
     /// Whether two texts are the same to a search.
     public static func same(_ a: String, _ b: String) -> Bool { plain(a.trimmed) == plain(b.trimmed) }
 

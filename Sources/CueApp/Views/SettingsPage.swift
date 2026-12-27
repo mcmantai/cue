@@ -11,7 +11,7 @@ private final class Setting: NSStackView {
         name.stringValue = title
         let about = column([name.filling(), note], gap: 3).filling()
         let all = NSView()
-        all.fill(with: row([about] + controls, gap: 20), .init(top: 14, left: 0, bottom: 14, right: 0))
+        all.fill(with: row([about] + controls, gap: 20), .init(top: 10, left: 0, bottom: 10, right: 0))
         orientation = .vertical
         alignment = .leading
         spacing = 0
@@ -28,11 +28,36 @@ private final class Setting: NSStackView {
     }
 }
 
+/// A few words side by side, of which one is chosen.
+/// Not a generic class: Swift 6.3 crashes on one when it optimises for macOS 15.
+private final class Choices: Box {
+    private let all: [Button]
+
+    init(_ options: [(name: String, width: CGFloat)], _ choose: @escaping (Int) -> Void) {
+        all = options.enumerated().map { n, o in Button(o.name, height: 26, pad: 0, radius: 6) { choose(n) }.fixed(width: o.width) }
+        super.init(frame: .zero)
+        radius = 8
+        for b in all { b.center() }
+        fill(with: row(all).hugging(), .init(top: 3, left: 3, bottom: 3, right: 3))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func draw(_ l: Look, _ chosen: Int?) {
+        fill = l.fill
+        for (n, b) in all.enumerated() {
+            let on = n == chosen
+            b.draw(l, color: on ? l.text : l.soft)
+            b.rest = on ? l.raised : nil
+            b.hover = on ? l.raised : l.hover
+            b.setAccessibilitySelected(on)
+        }
+    }
+}
+
 /// The settings, shown in the launcher in place of the search.
 final class SettingsPage: PageView {
     private let record: Press, wait = label(13, .medium), keys = Caps()
-    private let themes = Box(radius: 8)
-    private var choices: [Button] = []
+    private let themes: Choices, engines: Choices
     private let allow: Button, login: Toggle
     private let new: Button, check: Button, updates: Toggle, unavailable = label(13)
     private let show: Button
@@ -41,6 +66,8 @@ final class SettingsPage: PageView {
 
     init(_ s: Launcher) {
         record = Press("Shortcut", radius: 8) { s.send(.record) }
+        themes = Choices(Theme.allCases.map { ($0.rawValue, 66) }) { s.send(.theme(Theme.allCases[$0])) }
+        engines = Choices(zip(Engine.allCases, [62, 90, 50, 42]).map { ($0.rawValue, $1) }) { s.send(.engine(Engine.allCases[$0])) }
         allow = Button("Open Login Items") { s.send(.loginSettings) }
         login = Toggle("Open at login") { s.send(.login) }
         new = Button { s.send(.openUpdate) }
@@ -58,13 +85,11 @@ final class SettingsPage: PageView {
             NSLayoutConstraint.activate([v.centerXAnchor.constraint(equalTo: record.centerXAnchor), v.centerYAnchor.constraint(equalTo: record.centerYAnchor)])
         }
         wait.stringValue = "Press keys…"
-        choices = Theme.allCases.map { t in Button(t.rawValue, height: 26, pad: 0, radius: 6) { s.send(.theme(t)) }.fixed(width: 66) }
-        for c in choices { c.center() }
-        themes.fill(with: row(choices).hugging(), .init(top: 3, left: 3, bottom: 3, right: 3))
         unavailable.stringValue = "Not available"
         settings = [
             Setting("Shortcut", first: true, [record.fixed(width: 168, height: 34)]),
             Setting("Theme", [themes]),
+            Setting("Web search", [engines]),
             Setting("Open at login", [allow, login]),
             Setting("Check for updates", [new, check, updates, unavailable]),
             Setting("Hidden apps", [show]),
@@ -97,23 +122,19 @@ final class SettingsPage: PageView {
         keys.draw(l, s.keys)
 
         settings[1].draw(l, "System matches your Mac.")
-        themes.fill = l.fill
-        for (c, t) in zip(choices, Theme.allCases) {
-            let on = t == s.prefs.theme
-            c.draw(l, color: on ? l.text : l.soft)
-            c.rest = on ? l.raised : nil
-            c.hover = on ? l.raised : l.hover
-            c.setAccessibilitySelected(on)
-        }
+        themes.draw(l, Theme.allCases.firstIndex(of: s.prefs.theme))
 
-        settings[2].draw(l, s.login == .unavailable ? "Only available when Cue runs as an app." : "Starts in the background when you log in.",
+        settings[2].draw(l, s.engine == .off ? "Cue only finds apps." : "Offered when no app matches. Opens in your browser.")
+        engines.draw(l, Engine.allCases.firstIndex(of: s.engine))
+
+        settings[3].draw(l, s.login == .unavailable ? "Only available when Cue runs as an app." : "Starts in the background when you log in.",
                          problem: s.login == .needsApproval ? "Allow Cue under Login Items in System Settings to finish turning this on." : s.login == .unavailable ? "" : s.loginProblem)
         allow.isHidden = s.login != .needsApproval
         allow.draw(l, filled: true)
         login.draw(l, on: s.login == .on || s.login == .needsApproval)
         login.enabled = s.login != .unavailable
 
-        settings[3].draw(l, !s.updatable ? "This copy was built on this Mac, so it can't update itself."
+        settings[4].draw(l, !s.updatable ? "This copy was built on this Mac, so it can't update itself."
             : s.work == .checking ? "Checking…" : s.upToDate ? "Cue is up to date." : "Looks on GitHub once a day, and asks before updating.", problem: s.updateProblem)
         new.isHidden = s.newest.isEmpty
         new.draw(l, "Update to \(s.newest)", filled: true)
@@ -126,8 +147,8 @@ final class SettingsPage: PageView {
 
         // Only there when there is something to bring back.
         let n = s.hiddenApps.count
-        settings[4].isHidden = n == 0
-        settings[4].draw(l, n == 1 ? "1 app is left out of the list." : "\(n) apps are left out of the list.")
+        settings[5].isHidden = n == 0
+        settings[5].draw(l, n == 1 ? "1 app is left out of the list." : "\(n) apps are left out of the list.")
         show.draw(l, filled: true)
 
         line.fill = l.line

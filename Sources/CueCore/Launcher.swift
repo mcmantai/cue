@@ -13,8 +13,8 @@ import CoreGraphics
 
     public internal(set) var prefs = Prefs()
     public internal(set) var apps: [App] = []
-    /// Positions in `apps`, best match first.
-    public internal(set) var found: [Int] = []
+    /// The rows of the list, best match first.
+    public internal(set) var found: [Row] = []
     /// How many of `found`, from the first, are favorites, and how many after those were opened lately.
     public internal(set) var favorites = 0
     public internal(set) var recent = 0
@@ -84,6 +84,9 @@ import CoreGraphics
         self.mac = mac
         self.files = files
     }
+
+    /// Where to search the web. Google, unless the user chose something else.
+    public var engine: Engine { prefs.engine ?? .google }
 
     public var dark: Bool {
         switch prefs.theme {
@@ -201,6 +204,7 @@ import CoreGraphics
         case .rest(let time): if time == opened { pulsing = false }
 
         case .theme(let t): prefs.theme = t; save()
+        case .engine(let e): prefs.engine = e; save()
         case .record:
             hotkeyProblem = ""
             recording.toggle()
@@ -242,7 +246,6 @@ import CoreGraphics
         opaque = mac.opaque
         still = mac.still
         findApps()
-        offer()
         query = ""
         note = ""
         launchProblem = ""
@@ -264,16 +267,6 @@ import CoreGraphics
         upToDate = false
         hotkeyProblem = ""
         loginProblem = ""
-    }
-
-    func launch(_ i: Int) {
-        guard found.indices.contains(i) && naming.isEmpty else { return }
-        let app = apps[found[i]]
-        if app.path == Self.updateRow { page = .update; return }
-        launchProblem = "Couldn't open \(app.name)."
-        mac.open(app.path)
-        remember(app.path)
-        hide()
     }
 
     /// Where the window goes. macOS measures from the bottom, so this moves up as the window shrinks and its top stays put.

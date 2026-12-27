@@ -28,6 +28,10 @@ public enum Why: Error, Sendable { case network, untrusted, system, place, insta
     func open(_ path: String)
     func reveal(_ path: String)
     func copy(_ text: String)
+    /// Opens a page in the user's browser.
+    func browse(_ url: URL)
+    /// What this Mac writes before the decimals of a number.
+    var decimal: String { get }
     func running(_ path: String) -> Bool
     func quit(_ path: String)
 

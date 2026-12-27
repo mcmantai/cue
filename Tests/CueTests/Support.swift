@@ -17,6 +17,8 @@ import Testing
     func open(_ path: String) { asked.append("open \(path)") }
     func reveal(_ path: String) { asked.append("reveal \(path)") }
     func copy(_ text: String) { asked.append("copy \(text)") }
+    func browse(_ url: URL) { asked.append("browse \(url.absoluteString)") }
+    var decimal = "."
     func running(_ path: String) -> Bool { path == "/Applications/Mail.app" }
     func quit(_ path: String) { asked.append("quit \(path)") }
     func appName(_ path: String) -> String { path == "/Applications/FindMy.app" ? "Find My" : "" }
@@ -97,6 +99,6 @@ let folder = "/me/Library/Application Support/app.cue.launcher"
         press(.enter)
     }
 
-    func name(_ i: Int) -> String { s.apps[s.found[i]].name }
-    var names: [String] { s.found.map { s.apps[$0].name } }
+    func name(_ i: Int) -> String { s.title(s.found[i]) }
+    var names: [String] { s.found.map(s.title) }
 }

@@ -23,6 +23,8 @@ public struct Prefs: Codable, Equatable, Sendable {
     public var favorites: [String] = []
     public var hidden: [String] = []
     public var aliases: [Alias] = []
+    /// Where to search the web, once that was chosen. Until then it isn't in the file, which stays as earlier versions know it.
+    public var engine: Engine?
 
     /// What Cue starts with. Cue Dev has another shortcut, so that both can run at once.
     public init(dev: Bool = false) { if dev { hotkey.mods = [.ctrl, .opt] } }
@@ -38,6 +40,7 @@ public struct Prefs: Codable, Equatable, Sendable {
         favorites = try c.decodeIfPresent([String].self, forKey: .favorites) ?? favorites
         hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? hidden
         aliases = try c.decodeIfPresent([Alias].self, forKey: .aliases) ?? aliases
+        engine = try c.decodeIfPresent(Engine.self, forKey: .engine)
     }
 
     // Named after the bundle, since another program on the Mac may well be called Cue.
