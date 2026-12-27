@@ -62,7 +62,7 @@ final class UpdatePage: PageView {
     override func draw(_ l: Look) {
         let s = launcher, busy = s.work == .installing
         mark.draw(l, still: s.calm)
-        new.say("Cue \(s.newest) is ready", l.text)
+        new.say(busy ? "Updating to \(s.newest)…" : "Cue \(s.newest) is ready", l.text)
         old.say("You have \(s.version)", l.soft)
         notes.draw(Shown(notes: s.notes, dark: s.dark, opaque: s.opaque)) { story(s.notes, l, top: 10) }
         if busy { how.say("Downloading and checking. Cue will close and reopen.", l.soft) }

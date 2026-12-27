@@ -95,7 +95,11 @@ final class SearchPage: Box, NSTextFieldDelegate {
         dev.isHidden = !s.dev || hinting || naming || !s.query.isEmpty
         dev.textColor = l.soft
         hint.isHidden = !hinting
-        hint.draw(l, s.work == .installing ? "Updating…" : "\(s.newest) is ready", filled: true)
+        // In the selected app's colour, to be noticed.
+        var bright = l
+        bright.fill = l.selected
+        bright.fillHover = l.selected
+        hint.draw(bright, s.work == .installing ? "Updating…" : "\(s.newest) is ready", filled: true)
         all.isHidden = naming || !(s.inRow || s.all)
         all.draw(l, s.all ? "Back" : "All apps")
         settings.isHidden = naming

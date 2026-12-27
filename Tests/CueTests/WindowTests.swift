@@ -146,6 +146,22 @@ import Testing
         s.send(.hide)
     }
 
+    @Test func theUpdatePageSaysWhenItIsUpdating() {
+        func says(_ text: String) -> Bool {
+            func find(_ v: NSView) -> Bool { (v as? NSTextField)?.stringValue == text || v.subviews.contains(where: find) }
+            return window.panel.contentView.map(find) == true
+        }
+        s.send(.updateChecked(version: "9.0.0", notes: ""))
+        #expect(says("9.0.0 is ready"))
+        s.send(.openUpdate)
+        #expect(says("Cue 9.0.0 is ready"))
+        s.send(.update)
+        #expect(says("Updating to 9.0.0…") && !says("Cue 9.0.0 is ready"))
+        s.send(.updateFailed(.network))
+        #expect(says("Cue 9.0.0 is ready") && says("Try again"))
+        s.send(.hide)
+    }
+
     @Test func clicksOnTheMenuDoWhatTheySayAndBesideItCloseIt() {
         let sheet = window.search.more.sheet
         key(40, "k", .command)
