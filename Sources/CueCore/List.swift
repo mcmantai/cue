@@ -40,6 +40,16 @@ extension Launcher {
     /// About how many apps are in sight.
     var inSight: Int { min(found.count, favorites + recent > 0 ? Self.rows - 1 : Self.rows) }
 
+    /// The app that ⌘1 opens: the first with at least half of it in sight.
+    var firstInSight: Int { found.indices.first { above($0) + rowHeight($0) - Self.row / 2 >= offset } ?? 0 }
+
+    /// The number that opens app `i` with ⌘, while that is held down.
+    public func number(_ i: Int) -> Int? {
+        guard holding && !menu && naming.isEmpty else { return nil }
+        let n = i - firstInSight + 1
+        return (1...Self.rows).contains(n) ? n : nil
+    }
+
     /// How high the window is: the search is as high as the apps in sight, with room for one line when there are none.
     public var windowHeight: CGFloat {
         if page != .search { return Self.height }

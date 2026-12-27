@@ -41,6 +41,18 @@ extension Launcher {
         select(path)
     }
 
+    /// Changes places with the favorite above or below it in the list. One whose app is gone keeps its place.
+    func moveFavorite(_ by: Int) {
+        let to = selected + by
+        guard selected < favorites && (0..<favorites).contains(to),
+              let a = prefs.favorites.firstIndex(of: apps[found[selected]].path),
+              let b = prefs.favorites.firstIndex(of: apps[found[to]].path) else { return }
+        prefs.favorites.swapAt(a, b)
+        settle("")
+        found.swapAt(selected, to)
+        step(by)
+    }
+
     /// A hidden app stops being a favorite. Its alias still finds it, as its full name does.
     func turnHidden(_ app: App) {
         let on = hidden(app.path)

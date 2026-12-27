@@ -31,11 +31,20 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 | <kbd>⌥</kbd> <kbd>Space</kbd> | Open or close Cue |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Choose an app |
 | <kbd>Return</kbd> | Open it |
+| <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>8</kbd> | Open one of eight apps, counted from the first in sight. Hold <kbd>⌘</kbd> to see their numbers |
+| <kbd>⌥</kbd> <kbd>↑</kbd>, <kbd>⌥</kbd> <kbd>↓</kbd> | Move the selected favorite up or down |
 | <kbd>⌘</kbd> <kbd>K</kbd> | More actions for the selected app |
 | <kbd>⌘</kbd> <kbd>Return</kbd> | Show it in Finder |
 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>C</kbd> | Copy its path |
 | <kbd>⌘</kbd> <kbd>,</kbd> | Settings |
 | <kbd>Esc</kbd> | Go back, or close Cue |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/numbers-dark.png">
+    <img src="docs/numbers-light.png" width="726" alt="Cue while ⌘ is held down, with the keys ⌘1 to ⌘7 beside the apps">
+  </picture>
+</p>
 
 Cue opens on the last five apps you opened with it, with your favorites above them and all your apps below. That list stays on your Mac, with your settings.
 
@@ -48,7 +57,7 @@ Cue opens on the last five apps you opened with it, with your favorites above th
 
 To make the list your own, select an app and press <kbd>⌘</kbd> <kbd>K</kbd>:
 
-- **Add to Favorites** keeps it at the top.
+- **Add to Favorites** keeps it at the top. To change their order, select one there and press <kbd>⌥</kbd> <kbd>↑</kbd> or <kbd>⌥</kbd> <kbd>↓</kbd>.
 - **Set alias…** gives it a short name of yours. The app shows up as you type it, and comes first once you have typed it all.
 - **Hide** takes it out of the list. Hidden apps are listed in the settings, where you can bring them back. Typing an app's full name finds it too.
 

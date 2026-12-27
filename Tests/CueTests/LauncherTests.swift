@@ -17,6 +17,29 @@ import Testing
         #expect(s.shown && s.query.isEmpty && s.found.count == 11)
     }
 
+    @Test func commandAndANumberOpenAnAppInSight() {
+        b.press(.char("3"), .cmd)
+        #expect(!s.shown && b.mac.asked.last == "open /Applications/Mail.app")
+        b.toggle()
+        #expect(s.number(0) == nil)
+        s.send(.holding(true))
+        #expect(s.number(0) == 1 && s.number(7) == 8 && s.number(8) == nil)
+        // They count from the first app with at least half of it in sight.
+        s.send(.scrolled(Launcher.row * 1.6 + Launcher.head * 2))
+        #expect(s.number(1) == nil && s.number(2) == 1)
+        let second = b.name(3)
+        b.press(.char("2"), .cmd)
+        #expect(b.mac.asked.last == "open /Applications/\(second).app" && !s.holding)
+        // There is no second app, no ninth, and a number on its own is typed.
+        b.toggle()
+        b.type("studio")
+        b.press(.char("2"), .cmd)
+        #expect(s.shown && s.message(for: .char("9"), .cmd) == nil && s.message(for: .char("1")) == nil)
+        s.send(.holding(true))
+        b.press(.char("k"), .cmd)
+        #expect(s.number(0) == nil && s.message(for: .char("1"), .cmd) == nil)
+    }
+
     @Test func theWindowIsAsHighAsTheAppsInSightAndItsTopStaysPut() throws {
         let empty = Launcher.height - Launcher.row * 8
         #expect(s.windowHeight == Launcher.height)

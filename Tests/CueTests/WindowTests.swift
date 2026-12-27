@@ -80,6 +80,21 @@ import Testing
         s.send(.hide)
     }
 
+    @Test func holdingCommandShowsTheNumbersAndPressingOneOpensItsApp() {
+        func hold(_ mods: NSEvent.ModifierFlags) {
+            window.hold(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: mods, timestamp: 0, windowNumber: window.panel.windowNumber,
+                                         context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)!)
+        }
+        hold(.command)
+        #expect(s.number(1) == 2)
+        hold([.command, .shift])
+        #expect(s.number(1) == nil)
+        hold(.command)
+        // The second key of the row, whatever it types.
+        key(19, "é", .command)
+        #expect(!s.shown && b.mac.asked.last == "open /Applications/Python 3/IDLE.app")
+    }
+
     @Test func aShortcutIsRecordedFromTheKeyboard() {
         key(43, ",", .command)
         #expect(s.page == .settings)

@@ -28,6 +28,8 @@ import CoreGraphics
     public internal(set) var menu = false
     public internal(set) var action = 0
     var running = false
+    /// Whether ⌘ is held down, which shows the numbers that open apps.
+    public internal(set) var holding = false
     /// Where the pointer was last seen since the launcher was shown.
     private var pointer: CGPoint?
     /// Where the app is that is getting an alias, or "", and what was typed for it.
@@ -138,6 +140,8 @@ import CoreGraphics
         case .scrolled(let to): offset = min(max(to, 0), above(found.count) - view)
         case .launch(let i): launch(i)
         case .launchSelected: launch(selected)
+        case .holding(let on): holding = on
+        case .moveFavorite(let by): moveFavorite(by)
         case .point(let i, let at): if moved(at) && !menu && found.indices.contains(i) { selected = i }
         case .pointAction(let i, let at): if moved(at) && actions.indices.contains(i) { action = i }
         case .actions:
@@ -231,6 +235,7 @@ import CoreGraphics
         leavePage()
         shown = false
         hadFocus = false
+        holding = false
     }
 
     private func show() {

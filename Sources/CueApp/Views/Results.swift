@@ -109,7 +109,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
 final class ResultCell: NSView {
     private let launcher: Launcher
     private let part = label(12), name = label(16), hiddenWord = label(12)
-    private let back = Box(radius: 12), icon = NSImageView(), alias = Caps()
+    private let back = Box(radius: 12), icon = NSImageView(), alias = Caps(), number = Caps()
     private let enter = Box(radius: 8), enterKey = label(13, .semibold)
     private var index = 0
     private var path: String?
@@ -122,7 +122,7 @@ final class ResultCell: NSView {
         enterKey.stringValue = "↩"
         icon.imageScaling = .scaleProportionallyUpOrDown
         enter.addSubview(enterKey)
-        for v in [part, back, icon, name, hiddenWord, alias, enter] { addSubview(v) }
+        for v in [part, back, icon, name, hiddenWord, alias, number, enter] { addSubview(v) }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
     }
@@ -158,7 +158,11 @@ final class ResultCell: NSView {
         let own = naming ? "" : s.alias(app.path)
         alias.isHidden = own.isEmpty
         if !own.isEmpty { alias.draw(l, [own]) }
-        enter.isHidden = !on || naming
+        // While ⌘ is held down, what to press with it takes the place of Return.
+        let n = s.number(i)
+        number.isHidden = n == nil
+        if let n { number.draw(l, ["⌘", "\(n)"]) }
+        enter.isHidden = !on || naming || n != nil
         enter.fill = l.key
         enterKey.textColor = l.onKey
         setAccessibilityLabel(own.isEmpty ? app.name : "\(app.name), \(own)")
@@ -188,7 +192,7 @@ final class ResultCell: NSView {
             enterKey.frame = CGRect(x: (28 - k.width) / 2, y: (24 - k.height) / 2, width: k.width, height: k.height)
             right -= 37
         }
-        for v in [alias, hiddenWord] where !v.isHidden {
+        for v in [number, alias, hiddenWord] where !v.isHidden {
             let size = v.fittingSize
             put(v, right - size.width, size)
             right -= size.width + 9

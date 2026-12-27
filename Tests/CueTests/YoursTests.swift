@@ -29,6 +29,33 @@ import Testing
         #expect(b.name(s.selected) == "Safari" && s.selected == 2)
     }
 
+    @Test func favoritesMoveUpAndDownAmongThemselves() {
+        // One that is gone isn't shown, and keeps its place.
+        s.prefs.favorites = ["Safari", "Gone", "Mail", "Notes"].map { "/Applications/\($0).app" }
+        s.prefs.recent = ["/Applications/Maps.app"]
+        s.refilter()
+        b.press(.down, .opt)
+        #expect(b.names.prefix(4) == ["Mail", "Safari", "Notes", "Maps"] && s.selected == 1)
+        #expect(b.saved.favorites == ["Mail", "Gone", "Safari", "Notes"].map { "/Applications/\($0).app" })
+        // It stops at the last favorite, and at the first.
+        b.press(.down, .opt)
+        b.press(.down, .opt)
+        #expect(b.names.prefix(4) == ["Mail", "Notes", "Safari", "Maps"] && s.selected == 2)
+        for _ in 0..<3 { b.press(.up, .opt) }
+        #expect(b.name(0) == "Safari" && s.selected == 0)
+        b.reopen()
+        #expect(b.names.prefix(4) == ["Safari", "Mail", "Notes", "Maps"])
+        // Other apps stay where they are, and so do favorites in a search.
+        for _ in 0..<3 { b.press(.down) }
+        #expect(s.message(for: .up, .opt) == nil)
+        b.type("mail")
+        #expect(s.message(for: .down, .opt) == nil)
+        b.clear()
+        b.files.full = true
+        b.press(.down, .opt)
+        #expect(!s.launchProblem.isEmpty)
+    }
+
     @Test func openingFavoritesLeavesRoomForFiveRecentApps() {
         b.type("safari")
         b.choose(.favorite)

@@ -44,6 +44,7 @@ final class Window: NSObject, NSWindowDelegate {
         panel.contentView = shape
         glass.frame = shape.bounds
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [unowned self] event in take(event) ? nil : event }
+        NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [unowned self] event in hold(event); return event }
     }
 
     /// Liquid Glass where macOS has it, and a blur of the desktop before that.
@@ -160,6 +161,12 @@ final class Window: NSObject, NSWindowDelegate {
 
     // MARK: Keys
 
+    /// ⌘ on its own shows the numbers. With another modifier it is on its way to something else.
+    func hold(_ event: NSEvent) {
+        let on = Mods(event.modifierFlags) == .cmd
+        if event.window === panel && on != launcher.holding { launcher.send(.holding(on)) }
+    }
+
     /// Before anything else sees a key, so that ⌘ shortcuts can be recorded too.
     func take(_ event: NSEvent) -> Bool {
         guard event.window === panel else { return false }
@@ -199,6 +206,11 @@ extension Key {
         case 36, 76: self = .enter
         case 53: self = .escape
         default:
+            // The row of digits is that with ⌘ on every keyboard, also where it types something else, as in French.
+            if event.modifierFlags.contains(.command), let n = [18, 19, 20, 21, 23, 22, 26, 28].firstIndex(of: event.keyCode) {
+                self = .char(Character("\(n + 1)"))
+                return
+            }
             // What the key is with ⌘, which is a Latin letter on keyboards that type other ones.
             guard let c = event.characters(byApplyingModifiers: .command)?.lowercased().first else { return nil }
             self = .char(c)
