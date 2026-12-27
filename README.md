@@ -18,6 +18,8 @@
 
 Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere, type part of an app's name, and press <kbd>Return</kbd>. Any part of the name works: `studio` finds Visual Studio Code. So do its initials, `vsc`. Accents don't matter: `cafe` finds Café.
 
+Cue also works out sums, and searches the web for what isn't an app.
+
 ## Install
 
 Cue needs macOS 15 or later on a Mac with Apple silicon.
@@ -61,6 +63,17 @@ To make the list your own, select an app and press <kbd>⌘</kbd> <kbd>K</kbd>:
 - **Set alias…** gives it a short name of yours. The app shows up as you type it, and comes first once you have typed it all.
 - **Hide** takes it out of the list. Hidden apps are listed in the settings, where you can bring them back. Typing an app's full name finds it too.
 
+Type a sum, such as `18*24` or `(3+4)/2`, and press <kbd>Return</kbd> to copy the answer. Cue knows `+`, `-`, `*`, `/`, `^`, `%` and brackets, and `200+10%` is 220, as on a calculator.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/sum-dark.png">
+    <img src="docs/sum-light.png" width="726" alt="Cue with “18*24” typed and the answer, 432, below it">
+  </picture>
+</p>
+
+When no app matches what you typed, <kbd>Return</kbd> searches the web for it in your browser. Nothing is sent until you press it.
+
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 
 The window is frosted glass, or Liquid Glass on macOS 26, so your desktop shows through. If Reduce transparency is on in System Settings, Cue stays solid.
@@ -72,12 +85,13 @@ Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.png">
-    <img src="docs/settings-light.png" width="726" alt="Cue's settings: shortcut, theme, open at login, check for updates and hidden apps">
+    <img src="docs/settings-light.png" width="726" alt="Cue's settings: shortcut, theme, web search, open at login, check for updates and hidden apps">
   </picture>
 </p>
 
 - **Shortcut:** click it and press the new keys. To use <kbd>⌘</kbd> <kbd>Space</kbd>, first turn off Spotlight's shortcut in System Settings › Keyboard › Keyboard Shortcuts.
 - **Theme:** light, dark, or the same as your Mac.
+- **Web search:** Google, DuckDuckGo or Bing, or off if Cue should only find apps.
 - **Open at login:** move Cue to Applications before turning this on.
 - **Check for updates:** Cue looks on GitHub once a day. When there is a new version, a small Q pulses in the corner. Click it to see what's new, then update or say not now. Nothing is installed unless you say yes.
 - **Hidden apps:** the apps you left out of the list, each with a button to bring it back. Only there once you have hidden one.

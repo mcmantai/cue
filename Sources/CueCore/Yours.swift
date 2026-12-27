@@ -45,8 +45,8 @@ extension Launcher {
     func moveFavorite(_ by: Int) {
         let to = selected + by
         guard selected < favorites && (0..<favorites).contains(to),
-              let a = prefs.favorites.firstIndex(of: apps[found[selected]].path),
-              let b = prefs.favorites.firstIndex(of: apps[found[to]].path) else { return }
+              let a = app(selected).flatMap({ prefs.favorites.firstIndex(of: $0.path) }),
+              let b = app(to).flatMap({ prefs.favorites.firstIndex(of: $0.path) }) else { return }
         prefs.favorites.swapAt(a, b)
         settle("")
         found.swapAt(selected, to)

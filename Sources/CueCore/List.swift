@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// The list of apps: what is in it, which one is selected, and how high the window is around it.
+/// The list: what is in it, which one is selected, and how high the window is around it.
 extension Launcher {
     public static let width: CGFloat = 680
     /// The search field's part of the window.
@@ -57,10 +57,10 @@ extension Launcher {
         return menu ? max(list, menuRoom) : list
     }
 
-    /// The selected app's position in `apps`. The update isn't an app, so there is none for it.
+    /// The selected app's position in `apps`, or nil when what is selected isn't an app.
     public var target: Int? {
-        guard found.indices.contains(selected), apps[found[selected]].path != Self.updateRow else { return nil }
-        return found[selected]
+        guard found.indices.contains(selected), case .app(let i) = found[selected] else { return nil }
+        return i
     }
 
     /// Looks for the apps on this Mac again, and has their colours worked out before they are needed.
@@ -80,46 +80,43 @@ extension Launcher {
         offset = 0
         if !naming.isEmpty {
             // Only the app that is getting an alias.
-            found = find(naming).map { [$0] } ?? []
+            found = find(naming).map { [.app($0)] } ?? []
             return
         }
-        found = Apps.search(apps, query)
-        if !query.trimmed.isEmpty { sift(); return }
-        // The update is found by typing, and isn't one of the apps to browse. It is always the last.
-        if offered { found.removeLast() }
-        lead()
+        // What isn't an app is found by typing, and isn't there to browse.
+        found = query.trimmed.isEmpty ? lead().map(Row.app) : rows(sift(Apps.search(apps, query)))
     }
 
     /// Puts the favorites first, then the apps opened lately, the last one first. One that is gone or hidden is passed over.
-    private func lead() {
+    private func lead() -> [Int] {
         var order = prefs.favorites.filter { !hidden($0) }.compactMap(find)
         favorites = order.count
         for path in prefs.recent where recent < Self.mostRecent && !hidden(path) {
             if let i = find(path), !order.contains(i) { order.append(i); recent += 1 }
         }
         let first = Set(order)
-        found = order + found.filter { !first.contains($0) && !hidden(apps[$0].path) }
+        return order + apps.indices.filter { !first.contains($0) && !hidden(apps[$0].path) }
     }
 
     /// Puts the app whose alias was typed first. One whose alias is still being typed comes after the apps whose
     /// name starts that way, so that it doesn't take their place. Hidden apps need their whole name or alias.
-    private func sift() {
+    private func sift(_ matches: [Int]) -> [Int] {
         var out = prefs.aliases.filter { Apps.same($0.name, query) }.compactMap { find($0.path) }
         var rest: [Int] = []
-        for i in found {
+        for i in matches {
             let app = apps[i]
             if out.contains(i) || (hidden(app.path) && !Apps.named(app, query)) { continue }
-            if Apps.starts(app.name, query) || Apps.starts(app.file, query) { out.append(i) } else { rest.append(i) }
+            if starts(app) { out.append(i) } else { rest.append(i) }
         }
         for a in prefs.aliases where Apps.starts(a.name, query) && !hidden(a.path) {
             if let i = find(a.path), !out.contains(i) { out.append(i) }
         }
-        found = out + rest.filter { !out.contains($0) }
+        return out + rest.filter { !out.contains($0) }
     }
 
     /// Selects the app at `path` if it is in the list, and brings it into sight.
     func select(_ path: String) {
-        if let n = found.firstIndex(where: { apps[$0].path == path }) { selected = n }
+        if let n = found.indices.first(where: { app($0)?.path == path }) { selected = n }
         intoSight()
     }
 

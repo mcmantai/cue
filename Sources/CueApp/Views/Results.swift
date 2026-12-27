@@ -1,7 +1,7 @@
 import AppKit
 import CueCore
 
-/// The apps that match, one below the other.
+/// The rows of the list, one below the other.
 final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private let launcher: Launcher
     private let table: Table
@@ -10,7 +10,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private var shown: [Line] = []
     private var offset: CGFloat = 0
 
-    private struct Line: Equatable { var app: App, part: String? }
+    private struct Line: Equatable { var row: Row, title: String, path: String?, part: String? }
 
     init(_ launcher: Launcher) {
         self.launcher = launcher
@@ -43,7 +43,9 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         look = l
         drawing = true
         defer { drawing = false }
-        let lines = launcher.found.enumerated().map { Line(app: launcher.apps[$1], part: launcher.headed($0) ? launcher.part($0) : nil) }
+        let lines = launcher.found.enumerated().map {
+            Line(row: $1, title: launcher.title($1), path: launcher.app($0)?.path, part: launcher.headed($0) ? launcher.part($0) : nil)
+        }
         let same = lines == shown
         if !same {
             shown = lines
@@ -105,24 +107,24 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     }
 }
 
-/// An app in the list, with the line that starts its part of the list above it.
+/// An app in the list, or something else, with the line that starts its part of the list above it.
 final class ResultCell: NSView {
     private let launcher: Launcher
-    private let part = label(12), name = label(16), hiddenWord = label(12)
+    private let part = label(12), name = label(16), aside = label(12)
     private let back = Box(radius: 12), icon = NSImageView(), alias = Caps(), number = Caps()
     private let enter = Box(radius: 8), enterKey = label(13, .semibold)
     private var index = 0
-    private var path: String?
+    /// The app's path, or the symbol of what isn't one.
+    private var picture: String?
     private var on = false
 
     init(_ launcher: Launcher) {
         self.launcher = launcher
         super.init(frame: .zero)
-        hiddenWord.stringValue = "Hidden"
         enterKey.stringValue = "↩"
         icon.imageScaling = .scaleProportionallyUpOrDown
         enter.addSubview(enterKey)
-        for v in [part, back, icon, name, hiddenWord, alias, number, enter] { addSubview(v) }
+        for v in [part, back, icon, name, aside, alias, number, enter] { addSubview(v) }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
     }
@@ -136,26 +138,29 @@ final class ResultCell: NSView {
     }
 
     func draw(_ i: Int, _ s: Launcher, _ l: Look, moving: Bool) {
-        let app = s.apps[s.found[i]], update = app.path == Launcher.updateRow, naming = !s.naming.isEmpty
+        let row = s.found[i], app = s.app(i), title = s.title(row), naming = !s.naming.isEmpty
         let was = on
         index = i
         on = i == s.selected
         part.isHidden = !s.headed(i)
         if s.headed(i) { part.say(s.part(i), l.soft) }
         back.fill = on ? l.selected : nil
-        if path != app.path {
-            path = app.path
-            icon.image = update ? NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 20, weight: .regular))
-                : CueApp.icon(of: app.path)
-            icon.imageScaling = update ? .scaleNone : .scaleProportionallyUpOrDown
+        let shows = app?.path ?? Self.symbol(row), hidden = app.map { s.hidden($0.path) } ?? false
+        if picture != shows {
+            picture = shows
+            icon.image = app == nil ? NSImage(systemSymbolName: shows, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 20, weight: .regular))
+                : CueApp.icon(of: shows)
+            icon.imageScaling = app == nil ? .scaleNone : .scaleProportionallyUpOrDown
         }
-        icon.contentTintColor = update ? l.text : nil
-        icon.alphaValue = s.hidden(app.path) ? 0.55 : 1
+        icon.contentTintColor = app == nil ? l.text : nil
+        icon.alphaValue = hidden ? 0.55 : 1
         name.font = .systemFont(ofSize: 16, weight: on ? .semibold : .medium)
-        name.say(app.name, l.text)
-        hiddenWord.isHidden = naming || !s.hidden(app.path)
-        hiddenWord.textColor = l.soft
-        let own = naming ? "" : s.alias(app.path)
+        name.say(title, l.text)
+        // What to know about the row: that the app is hidden, or what Return does when it opens nothing.
+        let word = if case .answer = row { "Copy" } else { hidden && !naming ? "Hidden" : "" }
+        aside.isHidden = word.isEmpty
+        aside.say(word, l.soft)
+        let own = naming ? "" : app.map { s.alias($0.path) } ?? ""
         alias.isHidden = own.isEmpty
         if !own.isEmpty { alias.draw(l, [own]) }
         // While ⌘ is held down, what to press with it takes the place of Return.
@@ -165,7 +170,7 @@ final class ResultCell: NSView {
         enter.isHidden = !on || naming || n != nil
         enter.fill = l.key
         enterKey.textColor = l.onKey
-        setAccessibilityLabel(own.isEmpty ? app.name : "\(app.name), \(own)")
+        setAccessibilityLabel([title, own, word].filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilitySelected(on)
 
         if moving && was != on && !s.still {
@@ -176,6 +181,15 @@ final class ResultCell: NSView {
             }
         } else { icon.frame = iconFrame }
         needsLayout = true
+    }
+
+    private static func symbol(_ row: Row) -> String {
+        switch row {
+        case .app: ""
+        case .update: "arrow.down.circle"
+        case .answer: "equal.circle"
+        case .web: "magnifyingglass"
+        }
     }
 
     override func layout() {
@@ -192,7 +206,7 @@ final class ResultCell: NSView {
             enterKey.frame = CGRect(x: (28 - k.width) / 2, y: (24 - k.height) / 2, width: k.width, height: k.height)
             right -= 37
         }
-        for v in [number, alias, hiddenWord] where !v.isHidden {
+        for v in [number, alias, aside] where !v.isHidden {
             let size = v.fittingSize
             put(v, right - size.width, size)
             right -= size.width + 9

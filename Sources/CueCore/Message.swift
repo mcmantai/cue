@@ -45,6 +45,7 @@ public enum Message: Sendable {
     /// The Q has pulsed long enough since the launcher was shown for this time.
     case rest(Int)
     case theme(Theme)
+    case engine(Engine)
     case record
     case login
     case loginSettings

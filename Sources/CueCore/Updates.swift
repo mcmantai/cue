@@ -4,22 +4,12 @@ public enum Reading: Sendable { case not, loading, done, failed }
 
 /// New versions of Cue: hearing of one, offering it, and saying what went wrong.
 extension Launcher {
-    /// Stands for the update among the apps, in place of a path.
-    public static let updateRow = "cue:update"
     /// How long the Q pulses after the launcher opens, in seconds: three times.
     public static let pulse = 1.8
     static let pulses = pulse * 3
 
-    var offered: Bool { apps.last?.path == Self.updateRow }
-
-    /// Lists the new version after the apps, so that typing "update" finds it.
-    func offer() {
-        let was = offered
-        if was { apps.removeLast() }
-        if !newest.isEmpty { apps.append(App(name: "Update Cue to \(newest)", path: Self.updateRow)) }
-        // A release that was taken back may still be among the results.
-        else if was { refilter() }
-    }
+    /// Whether typing "update" finds a new version.
+    var offered: Bool { !newest.isEmpty }
 
     /// Whether to show that there is a new version that the user hasn't said no to.
     public var hinting: Bool { !newest.isEmpty && (newest != prefs.skipped || work == .installing) }
@@ -32,7 +22,8 @@ extension Launcher {
         notes = newest.isEmpty ? [] : Release.read(body)
         upToDate = asked && newest.isEmpty
         asked = false
-        offer()
+        // A release that was taken back may still be among the results.
+        if !offered && self.found.contains(.update) { refilter() }
     }
 
     func updateFailed(_ why: Why) {

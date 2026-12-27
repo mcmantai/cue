@@ -93,6 +93,12 @@ import Testing
         #expect(files.text("\(folder)/settings.json") == #"{"aliases":[{"name":"x","path":"/a.app"}],"favorites":[],"hidden":[],"hotkey":{"code":49,"mods":4},"recent":[],"skipped":"","theme":"System","updates":true}"#)
     }
 
+    @Test func theSearchEngineIsChosenAndRemembered() {
+        #expect(s.engine == .google && b.saved.engine == nil)
+        s.send(.engine(.duck))
+        #expect(s.engine == .duck && b.saved.engine == .duck)
+    }
+
     @Test func cueDevKeepsItsOwnSettingsAndShortcut() {
         let files = FakeFiles()
         var p = Prefs.load(home: "/me", dev: true, files: files)

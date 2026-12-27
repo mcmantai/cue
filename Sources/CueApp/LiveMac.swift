@@ -46,6 +46,14 @@ final class LiveMac: Mac {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
+    func browse(_ url: URL) {
+        NSWorkspace.shared.open(url, configuration: .init()) { _, error in
+            if error != nil { Task { @MainActor in self.send(.openFailed) } }
+        }
+    }
+
+    var decimal: String { Locale.current.decimalSeparator ?? "." }
+
     /// The copies of an app that are running, by its identifier: macOS may run it from another path than
     /// the one it is listed at, as it does with Safari. None for Finder, which is always there.
     private func copies(_ path: String) -> [NSRunningApplication] {
