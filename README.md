@@ -39,6 +39,13 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 | <kbd>⌘</kbd> <kbd>,</kbd> | Settings |
 | <kbd>Esc</kbd> | Go back, or close Cue |
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/numbers-dark.png">
+    <img src="docs/numbers-light.png" width="726" alt="Cue while ⌘ is held down, with the keys ⌘1 to ⌘7 beside the apps">
+  </picture>
+</p>
+
 Cue opens on the last five apps you opened with it, with your favorites above them and all your apps below. That list stays on your Mac, with your settings.
 
 <p align="center">
