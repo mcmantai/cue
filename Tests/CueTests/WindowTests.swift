@@ -107,6 +107,17 @@ import Testing
         s.send(.hide)
     }
 
+    @Test func clickingAChoiceInTheSettingsChoosesIt() {
+        s.send(.openSettings)
+        func press(_ name: String) {
+            func find(_ v: NSView) -> Press? { (v as? Press).flatMap { $0.accessibilityLabel() == name ? $0 : nil } ?? v.subviews.lazy.compactMap(find).first }
+            #expect(window.panel.contentView.flatMap(find)?.accessibilityPerformPress() == true)
+        }
+        for t in Theme.allCases { press(t.rawValue); #expect(s.prefs.theme == t) }
+        for e in Engine.allCases { press(e.rawValue); #expect(s.engine == e) }
+        s.send(.hide)
+    }
+
     @Test func clicksOnTheMenuDoWhatTheySayAndBesideItCloseIt() {
         key(40, "k", .command)
         click(100, 200)

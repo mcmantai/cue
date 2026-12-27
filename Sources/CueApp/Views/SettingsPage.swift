@@ -29,22 +29,23 @@ private final class Setting: NSStackView {
 }
 
 /// A few words side by side, of which one is chosen.
-private final class Choices<T: Equatable>: Box {
-    private let all: [(T, Button)]
+/// Not a generic class: Swift 6.3 crashes on one when it optimises for macOS 15.
+private final class Choices: Box {
+    private let all: [Button]
 
-    init(_ options: [(T, String, CGFloat)], _ choose: @escaping (T) -> Void) {
-        all = options.map { t, name, width in (t, Button(name, height: 26, pad: 0, radius: 6) { choose(t) }.fixed(width: width)) }
+    init(_ options: [(name: String, width: CGFloat)], _ choose: @escaping (Int) -> Void) {
+        all = options.enumerated().map { n, o in Button(o.name, height: 26, pad: 0, radius: 6) { choose(n) }.fixed(width: o.width) }
         super.init(frame: .zero)
         radius = 8
-        for (_, b) in all { b.center() }
-        fill(with: row(all.map(\.1)).hugging(), .init(top: 3, left: 3, bottom: 3, right: 3))
+        for b in all { b.center() }
+        fill(with: row(all).hugging(), .init(top: 3, left: 3, bottom: 3, right: 3))
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func draw(_ l: Look, _ chosen: T) {
+    func draw(_ l: Look, _ chosen: Int?) {
         fill = l.fill
-        for (t, b) in all {
-            let on = t == chosen
+        for (n, b) in all.enumerated() {
+            let on = n == chosen
             b.draw(l, color: on ? l.text : l.soft)
             b.rest = on ? l.raised : nil
             b.hover = on ? l.raised : l.hover
@@ -56,7 +57,7 @@ private final class Choices<T: Equatable>: Box {
 /// The settings, shown in the launcher in place of the search.
 final class SettingsPage: PageView {
     private let record: Press, wait = label(13, .medium), keys = Caps()
-    private let themes: Choices<Theme>, engines: Choices<Engine>
+    private let themes: Choices, engines: Choices
     private let allow: Button, login: Toggle
     private let new: Button, check: Button, updates: Toggle, unavailable = label(13)
     private let show: Button
@@ -65,8 +66,8 @@ final class SettingsPage: PageView {
 
     init(_ s: Launcher) {
         record = Press("Shortcut", radius: 8) { s.send(.record) }
-        themes = Choices(Theme.allCases.map { ($0, $0.rawValue, 66) }) { s.send(.theme($0)) }
-        engines = Choices([(.google, "Google", 62), (.duck, "DuckDuckGo", 90), (.bing, "Bing", 50), (.off, "Off", 42)]) { s.send(.engine($0)) }
+        themes = Choices(Theme.allCases.map { ($0.rawValue, 66) }) { s.send(.theme(Theme.allCases[$0])) }
+        engines = Choices(zip(Engine.allCases, [62, 90, 50, 42]).map { ($0.rawValue, $1) }) { s.send(.engine(Engine.allCases[$0])) }
         allow = Button("Open Login Items") { s.send(.loginSettings) }
         login = Toggle("Open at login") { s.send(.login) }
         new = Button { s.send(.openUpdate) }
@@ -121,10 +122,10 @@ final class SettingsPage: PageView {
         keys.draw(l, s.keys)
 
         settings[1].draw(l, "System matches your Mac.")
-        themes.draw(l, s.prefs.theme)
+        themes.draw(l, Theme.allCases.firstIndex(of: s.prefs.theme))
 
         settings[2].draw(l, s.engine == .off ? "Cue only finds apps." : "Offered when no app matches. Opens in your browser.")
-        engines.draw(l, s.engine)
+        engines.draw(l, Engine.allCases.firstIndex(of: s.engine))
 
         settings[3].draw(l, s.login == .unavailable ? "Only available when Cue runs as an app." : "Starts in the background when you log in.",
                          problem: s.login == .needsApproval ? "Allow Cue under Login Items in System Settings to finish turning this on." : s.login == .unavailable ? "" : s.loginProblem)
