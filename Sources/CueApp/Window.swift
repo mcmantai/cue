@@ -15,7 +15,10 @@ final class Window: NSObject, NSWindowDelegate {
     private let launcher: Launcher
     let panel: NSPanel = Panel(contentRect: CGRect(x: 0, y: 0, width: Launcher.width, height: Launcher.height),
                               styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
-    private let tint = Box(radius: 20), wash = Wash()
+    private let tint = Box(radius: 20), wash = Wash(), band = Band(), leaving = Leaving()
+    /// What moves, and what has it move.
+    private(set) var glide = Glide()
+    private var link: CADisplayLink?, last: CFTimeInterval?
     let search: SearchPage
     private var page: NSView?
     private var pages: [Page: PageView] = [:]
@@ -43,7 +46,7 @@ final class Window: NSObject, NSWindowDelegate {
         glass.autoresizingMask = [.width, .height]
         wash.frame = tint.bounds
         wash.autoresizingMask = [.width, .height]
-        tint.addSubview(wash)
+        for v in [wash, band, leaving] { tint.addSubview(v) }
         panel.contentView = shape
         glass.frame = shape.bounds
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [unowned self] event in take(event) ? nil : event }
@@ -92,37 +95,122 @@ final class Window: NSObject, NSWindowDelegate {
             if panel.isVisible {
                 drawPage()
                 panel.orderOut(nil)
+                glide.arrive()
+                move()
+                before = nil
+                link?.isPaused = true
             }
             return
+        }
+        let opening = !panel.isVisible, turning = !opening && before?.list.page != s.page
+        // Whatever moves on it, the page before goes as it is now.
+        if turning && !s.still, let page {
+            leaving.take(page)
+            from = glide.leaving > 0.01 ? 0 : glide.coming
         }
         panel.appearance = NSAppearance(named: s.dark ? .darkAqua : .aqua)
         // A page is as high as what is on it, which is only known once it is drawn.
         if s.listed { fit(s.listHeight) }
         drawPage()
         if !s.listed, let view = page as? PageView { fit(min(view.wanted, Launcher.height)) }
-        let resized = panel.frame.size != drawn || !panel.isVisible
-        drawn = panel.frame.size
+        aim(opening ? .open : turning ? .page : nil)
+        move()
         if !panel.isVisible {
             panel.orderFrontRegardless()
             panel.makeKey()
         }
-        if resized {
-            // The shadow follows what is drawn, so it can only be right after that.
-            panel.displayIfNeeded()
-            panel.invalidateShadow()
-        }
+        shade()
+        if !glide.still { run() }
         focus()
     }
 
     /// The size the shadow was last drawn for.
     private var drawn = CGSize.zero
 
+    /// The shadow follows what is drawn, so it can only be right after that.
+    private func shade() {
+        guard panel.isVisible, panel.frame.size != drawn else { return }
+        drawn = panel.frame.size
+        panel.displayIfNeeded()
+        panel.invalidateShadow()
+    }
+
+    /// How high the page is. While the window still grows or shrinks to that, the page is laid out as it will be.
+    private var high: CGFloat = Launcher.height
+
     private func fit(_ height: CGFloat) {
-        guard let frame = launcher.frame(height: height), panel.frame != frame else { return }
-        panel.setFrame(frame, display: false)
-        panel.contentView?.layoutSubtreeIfNeeded()
-        page?.frame = tint.bounds
+        guard height != high else { return }
+        high = height
+        page?.frame = whole
         page?.layoutSubtreeIfNeeded()
+    }
+    private var whole: CGRect { CGRect(x: 0, y: 0, width: Launcher.width, height: high) }
+
+    // MARK: Moving
+
+    /// What was in the list and selected when it was last drawn.
+    private var before: (list: SearchPage.Shown, at: Int)?
+    /// How much of the page that is going was in sight.
+    private var from = 1.0
+
+    /// Tells what moves where to go.
+    private func aim(_ change: Glide.Change?) {
+        let s = launcher, now = search.shown
+        let change = change ?? (before?.list != now.list ? .list : before?.at != now.at ? .selection : .none)
+        before = now
+        let shade = s.accent == 0 ? nil : Shade.glowing(s.accent, dark: s.dark), chosen = s.listed && search.area != nil, at = search.spot
+        let rest = Glide.Rest(y: Double(chosen ? at.y : 0), high: Double(chosen ? at.high : Launcher.row), x: s.listed ? 110 : 80, tall: Double(high), shade: shade, chosen: chosen)
+        glide.go(rest, change, still: s.still)
+    }
+
+    /// Puts everything where it is now.
+    private func move() {
+        let s = launcher, plain = Look(dark: s.dark, opaque: s.opaque)
+        let look = plain.tinted(glide.color.color, dark: s.dark), glow = CGFloat(min(1, max(0, glide.glow.x)))
+        // To half a point, which is a pixel on most screens.
+        if let frame = s.frame(height: CGFloat((glide.tall.x * 2).rounded() / 2)), panel.frame != frame {
+            panel.setFrame(frame, display: false)
+            panel.contentView?.layoutSubtreeIfNeeded()
+        }
+        wash.draw(glide)
+        if s.listed, let area = search.area {
+            band.frame = area
+            band.fade(s.page == .settings ? (false, false) : s.more)
+        }
+        band.draw(glide, plain.selected.blended(withFraction: glow, of: look.selected) ?? look.selected)
+        var tail = plain
+        tail.mark = plain.mark.blended(withFraction: glow, of: look.mark) ?? look.mark
+        if s.listed { search.move(glide, tail) }
+        let coming = CGFloat(glide.coming), going = CGFloat(glide.leaving * from)
+        page?.alphaValue = coming
+        page?.setFrameOrigin(CGPoint(x: 8 * (1 - coming), y: 0))
+        leaving.isHidden = going <= 0 || coming == 1
+        leaving.alphaValue = going
+        leaving.setFrameOrigin(CGPoint(x: -8 * (1 - CGFloat(glide.leaving)), y: 0))
+    }
+
+    private func run() {
+        if link == nil {
+            link = panel.contentView?.displayLink(target: self, selector: #selector(tick))
+            link?.add(to: .main, forMode: .common)
+        } else if link?.isPaused == false { return }
+        last = nil
+        link?.isPaused = false
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        // After a hitch it goes on from where it was.
+        advance(min(0.05, last.map { link.targetTimestamp - $0 } ?? link.duration))
+        last = link.targetTimestamp
+        if glide.still { link.isPaused = true }
+    }
+
+    /// Has everything move on by this many seconds.
+    func advance(_ time: Double) {
+        glide.step(time)
+        move()
+        shade()
+        if glide.still { leaving.image = nil }
     }
 
     private func drawPage() {
@@ -131,17 +219,13 @@ final class Window: NSObject, NSWindowDelegate {
         tint.fill = look.glass
         look = look.accented(s.accent, dark: s.dark)
         if s.listed {
-            // From where the colour was, but not from another page or from the last time.
-            let moving = page === search && panel.isVisible && !s.still
             put(search)
             search.draw(look)
-            wash.draw(look.wash, at: search.spot, moving: moving)
         } else {
             search.more.close()
             let view = pages[s.page] ?? make(s.page)
             put(view)
             view.draw(look)
-            wash.draw(look.wash, at: CGPoint(x: 80, y: 0), moving: false)
         }
     }
 
@@ -159,11 +243,11 @@ final class Window: NSObject, NSWindowDelegate {
             page?.removeFromSuperview()
             page = view
             view.translatesAutoresizingMaskIntoConstraints = true
-            view.autoresizingMask = [.width, .height]
+            view.autoresizingMask = []
             tint.addSubview(view)
         }
-        panel.contentView?.layoutSubtreeIfNeeded()
-        view.frame = tint.bounds
+        view.frame = whole
+        view.layoutSubtreeIfNeeded()
     }
 
     /// The search field has the keyboard, unless something else is there to use it.

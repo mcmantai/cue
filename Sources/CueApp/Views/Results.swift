@@ -53,12 +53,20 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
             table.reloadData()
             table.tile()
         }
-        table.enumerateAvailableRowViews { view, i in (view.view(atColumn: 0) as? ResultCell)?.draw(i, launcher, l, moving: same) }
+        table.enumerateAvailableRowViews { view, i in (view.view(atColumn: 0) as? ResultCell)?.draw(i, launcher, l) }
         if !same || launcher.offset != offset {
             contentView.scroll(to: CGPoint(x: 0, y: launcher.offset))
             reflectScrolledClipView(contentView)
         }
         offset = launcher.offset
+    }
+
+    /// Has each icon be as large as it is where the highlight is. `y` is how far down the window the list starts.
+    func grow(_ g: Glide, from y: CGFloat) {
+        table.enumerateAvailableRowViews { view, i in
+            guard let cell = view.view(atColumn: 0) as? ResultCell else { return }
+            cell.grown = g.grown(Double(y + view.frame.maxY - Launcher.row / 2 - contentView.bounds.minY))
+        }
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
@@ -68,7 +76,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         let id = NSUserInterfaceItemIdentifier("app")
         let cell = tableView.makeView(withIdentifier: id, owner: nil) as? ResultCell ?? ResultCell(launcher)
         cell.identifier = id
-        if let look, launcher.found.indices.contains(i) { cell.draw(i, launcher, look, moving: false) }
+        if let look, launcher.found.indices.contains(i) { cell.draw(i, launcher, look) }
         return cell
     }
 
@@ -113,7 +121,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
 final class ResultCell: NSView {
     private let launcher: Launcher
     private let part = label(12), name = label(16), aside = label(12)
-    private let back = Box(radius: 12), icon = NSImageView(), mark = Mark(22), alias = Caps(), dot = Box(radius: 2.5)
+    private let icon = NSImageView(), mark = Mark(22), alias = Caps(), dot = Box(radius: 2.5)
     private var index = 0
     /// The app's path, or the symbol of what isn't one.
     private var picture: String?
@@ -125,7 +133,7 @@ final class ResultCell: NSView {
         self.launcher = launcher
         super.init(frame: .zero)
         icon.imageScaling = .scaleProportionallyUpOrDown
-        for v in [part, back, icon, mark, name, dot, aside, alias] { addSubview(v) }
+        for v in [part, icon, mark, name, dot, aside, alias] { addSubview(v) }
         mark.translatesAutoresizingMaskIntoConstraints = true
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -136,20 +144,19 @@ final class ResultCell: NSView {
     /// Where the row itself starts, below the line above it.
     private var top: CGFloat { part.isHidden ? 0 : Launcher.head }
 
-    /// The selected app's icon springs up a little, in room that is always there.
+    /// How much of the way the icon has grown. The selected app's is a little larger, in room that is always there.
+    var grown = 0.0 { didSet { if grown != oldValue { icon.frame = iconFrame } } }
     private var iconFrame: CGRect {
-        let size: CGFloat = on ? 33 : 28
+        let size = CGFloat(28 + 5 * grown)
         return CGRect(x: 9 + (34 - size) / 2, y: top + (bounds.height - top - size) / 2, width: size, height: size)
     }
 
-    func draw(_ i: Int, _ s: Launcher, _ l: Look, moving: Bool) {
+    func draw(_ i: Int, _ s: Launcher, _ l: Look) {
         let row = s.found[i], app = s.app(i), title = s.title(row), naming = !s.naming.isEmpty
-        let was = on
         index = i
         on = i == s.selected
         part.isHidden = !s.lined(i)
         if s.lined(i) { part.say(s.part(i), l.soft) }
-        back.fill = on ? l.selected : nil
         let shows = app?.path ?? Self.symbol(row), hidden = app.map { s.hidden($0.path) } ?? false
         if picture != shows {
             picture = shows
@@ -180,13 +187,6 @@ final class ResultCell: NSView {
         setAccessibilityLabel([title, s.isOpen(i) ? "open" : "", own, hidden ? "Hidden" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilitySelected(on)
 
-        if moving && was != on && !s.still {
-            NSAnimationContext.runAnimationGroup { c in
-                c.duration = 0.25
-                c.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 1.4, 0.6, 1)
-                icon.animator().frame = iconFrame
-            }
-        } else { icon.frame = iconFrame }
         needsLayout = true
     }
 
@@ -206,8 +206,7 @@ final class ResultCell: NSView {
         let top = top, mid = (top + bounds.height) / 2
         func put(_ v: NSView, _ x: CGFloat, _ size: CGSize) { v.frame = CGRect(x: x, y: (mid - size.height / 2).rounded(), width: size.width, height: size.height) }
         part.frame = CGRect(x: 10, y: (top - part.fittingSize.height) / 2, width: bounds.width - 20, height: part.fittingSize.height)
-        back.frame = CGRect(x: 0, y: top, width: bounds.width, height: bounds.height - top)
-        if !(icon.layer?.animationKeys()?.isEmpty == false) && icon.frame.minY != iconFrame.minY { icon.frame = iconFrame }
+        icon.frame = iconFrame
         put(mark, 15, CGSize(width: 22, height: 22))
         var right = bounds.width - 14
         for v in [aside, alias] where !v.isHidden {

@@ -18,8 +18,10 @@ extension Launcher {
     public static let fade: CGFloat = 32
     /// A line below everything else, that says what was done or went wrong.
     public static let said: CGFloat = 32
-    /// The most apps in sight.
+    /// The most apps that have a number, and about how many are in sight.
     static let rows = 8
+    /// How much of a row is in sight at the end of a list that goes on, so that it doesn't look as if it ended there.
+    static let peek: CGFloat = 36
     /// How many of the apps opened lately are remembered.
     static let mostRecent = 5
 
@@ -56,7 +58,21 @@ extension Launcher {
 
     /// How high the list is with everything in it, and how much of that is on screen.
     var total: CGFloat { above(found.count) + Self.foot }
-    var view: CGFloat { min(total, CGFloat(Self.rows) * Self.row - pinned + Self.foot) }
+    var view: CGFloat { Self.seen(found.indices.lazy.map(rowHeight), total, room: Self.room - pinned) }
+
+    /// The most room for a list, with the line below it that says something.
+    static let room = height - top - said
+    /// How much of a list to show: all of it when there is room, and otherwise up to a part of a row.
+    static func seen(_ rows: some Sequence<CGFloat>, _ total: CGFloat, room: CGFloat) -> CGFloat {
+        if total <= room { return total }
+        var end: CGFloat = 0, cut = room
+        for high in rows {
+            end += high
+            if end - row + peek > room { break }
+            cut = end - row + peek
+        }
+        return cut
+    }
 
     /// Whether the list goes on above and below what is in sight.
     public var more: (above: Bool, below: Bool) {

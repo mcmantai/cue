@@ -11,6 +11,9 @@ import Testing
 
     init() {
         _ = NSApplication.shared
+        // Everything is where it goes at once, unless a test is about how it gets there.
+        b.mac.still = true
+        b.s.still = true
         window = Window(b.s)
         s.changed = { [window] in window.draw() }
         window.draw()
@@ -83,6 +86,50 @@ import Testing
         // The third app.
         click(200, list + Launcher.head + Launcher.row * 2.5)
         #expect(!s.shown && b.mac.asked.last == "open /Applications/Maps.app")
+    }
+
+    /// Has the window move, by hand.
+    func moving() {
+        b.mac.still = false
+        s.still = false
+    }
+    /// How far the highlight is from the middle of the selected row.
+    var off: Double { abs(window.glide.band.x - window.search.spot.y) }
+
+    @Test func theHighlightGlidesToTheSelectedAppAndStaysOnItWhileTheListScrolls() {
+        moving()
+        key(125)
+        #expect(off > 40)
+        window.advance(0.3)
+        #expect(off < 1)
+        // Scrolled by the trackpad it goes along at once.
+        window.search.results.contentView.scroll(to: CGPoint(x: 0, y: 40))
+        #expect(s.offset == 40 && off < 1)
+        // While typing it is on the first match at once.
+        window.advance(1)
+        key(46, "m")
+        #expect(off == 0)
+        s.send(.hide)
+        #expect(window.glide.still)
+    }
+
+    @Test func theWindowGrowsToAnotherPageWhileKeysAlreadyGoThere() {
+        moving()
+        let list = window.panel.frame
+        key(43, ",", .command)
+        #expect(window.panel.frame == list && s.page == .settings)
+        window.advance(0.05)
+        let between = window.panel.frame.height
+        #expect(between > list.height && between < s.listHeight && window.panel.frame.maxY == list.maxY)
+        // On its way what is typed is for the new page.
+        key(17, "t")
+        #expect(s.filter == "t" && window.panel.frame.height == s.listHeight)
+        key(53)
+        key(53)
+        #expect(s.page == .search)
+        window.advance(1)
+        #expect(window.panel.frame == list && window.search.alphaValue == 1 && window.search.frame.origin == .zero && window.glide.still)
+        s.send(.hide)
     }
 
     @Test func theListScrollsWithTheSelection() {

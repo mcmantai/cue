@@ -281,6 +281,14 @@ final class Mark: NSView {
         for l in [ring, tail] { l.contentsScale = window?.backingScaleFactor ?? 2 }
     }
 
+    /// The tail alone, while the colour changes.
+    func tint(_ color: NSColor) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        tail.strokeColor = color.cgColor
+        CATransaction.commit()
+    }
+
     func draw(_ l: Look, still: Bool = true) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -343,7 +351,7 @@ final class Back: Press {
     }
 }
 
-extension NSScrollView {
+extension NSView {
     /// Has what is in it fade out at an edge where it goes on.
     func fade(_ on: (above: Bool, below: Bool)) {
         wantsLayer = true
