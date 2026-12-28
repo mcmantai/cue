@@ -29,7 +29,7 @@ extension Launcher {
     /// Where the menu goes, from the top left of the window: beside the selected app's name.
     /// It has a window of its own, so it may reach past this one.
     public var menuPlace: CGPoint {
-        CGPoint(x: 300, y: Self.top + above(selected + 1) - offset - Self.row + 6)
+        CGPoint(x: 300, y: listTop + above(selected + 1) - offset - Self.row + 6)
     }
 
     public func title(_ a: Action, _ app: App) -> String {

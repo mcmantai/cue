@@ -97,9 +97,9 @@ final class Window: NSObject, NSWindowDelegate {
         }
         panel.appearance = NSAppearance(named: s.dark ? .darkAqua : .aqua)
         // A page is as high as what is on it, which is only known once it is drawn.
-        if s.page == .search { fit(s.searchHeight) }
+        if s.listed { fit(s.listHeight) }
         drawPage()
-        if s.page != .search, let view = page as? PageView { fit(min(view.wanted, Launcher.height)) }
+        if !s.listed, let view = page as? PageView { fit(min(view.wanted, Launcher.height)) }
         let resized = panel.frame.size != drawn || !panel.isVisible
         drawn = panel.frame.size
         if !panel.isVisible {
@@ -130,7 +130,7 @@ final class Window: NSObject, NSWindowDelegate {
         var look = Look(dark: s.dark, opaque: s.opaque)
         tint.fill = look.glass
         look = look.accented(s.accent, dark: s.dark)
-        if s.page == .search {
+        if s.listed {
             // From where the colour was, but not from another page or from the last time.
             let moving = page === search && panel.isVisible && !s.still
             put(search)
@@ -148,9 +148,7 @@ final class Window: NSObject, NSWindowDelegate {
     private func make(_ page: Page) -> PageView {
         let view: PageView = switch page {
         case .update: UpdatePage(launcher)
-        case .notes: NotesPage(launcher)
-        case .hidden: HiddenPage(launcher)
-        case .settings, .search: SettingsPage(launcher)
+        case .notes, .search, .settings, .yours: NotesPage(launcher)
         }
         pages[page] = view
         return view
@@ -170,14 +168,15 @@ final class Window: NSObject, NSWindowDelegate {
 
     /// The search field has the keyboard, unless something else is there to use it.
     private func focus() {
-        let typing = launcher.page == .search && !launcher.menu
-        if typing && search.field.currentEditor() == nil {
-            panel.makeFirstResponder(search.field)
+        guard launcher.listed, let field = search.typing else {
+            if panel.firstResponder is NSText { panel.makeFirstResponder(nil) }
+            return
+        }
+        if field.currentEditor() == nil {
+            panel.makeFirstResponder(field)
             // Where it was, not with everything selected.
-            search.field.currentEditor()?.selectedRange = NSRange(location: (search.field.stringValue as NSString).length, length: 0)
+            field.currentEditor()?.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0)
             again = true
-        } else if !typing && search.field.currentEditor() != nil {
-            panel.makeFirstResponder(nil)
         }
     }
 
@@ -198,7 +197,7 @@ final class Window: NSObject, NSWindowDelegate {
             launcher.send(event.keyCode == 53 && mods == [] ? .recordCancelled : .recorded(Hotkey(code: UInt32(event.keyCode), mods: mods)))
             return true
         }
-        if launcher.page == .search && search.composing { return false }
+        if launcher.listed && search.composing { return false }
         if let key = Key(event), let message = launcher.message(for: key, mods) {
             launcher.send(message)
             return true
@@ -223,6 +222,9 @@ extension Key {
         switch event.keyCode {
         case 125: self = .down
         case 126: self = .up
+        case 123: self = .left
+        case 124: self = .right
+        case 48: self = .tab
         case 121: self = .pageDown
         case 116: self = .pageUp
         case 36, 76: self = .enter

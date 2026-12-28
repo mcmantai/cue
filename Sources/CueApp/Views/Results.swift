@@ -20,6 +20,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         hasVerticalScroller = false
         verticalScrollElasticity = .allowed
         automaticallyAdjustsContentInsets = false
+        contentInsets.bottom = Launcher.foot
         let column = NSTableColumn()
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
@@ -44,7 +45,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         drawing = true
         defer { drawing = false }
         let lines = launcher.found.enumerated().map {
-            Line(row: $1, title: launcher.title($1), path: launcher.app($0)?.path, part: launcher.headed($0) ? launcher.part($0) : nil)
+            Line(row: $1, title: launcher.title($1), path: launcher.app($0)?.path, part: launcher.lined($0) ? launcher.part($0) : nil)
         }
         let same = lines == shown
         if !same {
@@ -92,7 +93,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         /// The app under the pointer, but not the line above it.
         private func app(at event: NSEvent) -> Int? {
             let at = convert(event.locationInWindow, from: nil), i = row(at: at)
-            return i >= 0 && at.y >= rect(ofRow: i).minY + (launcher.headed(i) ? Launcher.head : 0) ? i : nil
+            return i >= 0 && at.y >= rect(ofRow: i).minY + (launcher.lined(i) ? Launcher.head : 0) ? i : nil
         }
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -112,7 +113,7 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
 final class ResultCell: NSView {
     private let launcher: Launcher
     private let part = label(12), name = label(16), aside = label(12)
-    private let back = Box(radius: 12), icon = NSImageView(), alias = Caps(), dot = Box(radius: 2.5)
+    private let back = Box(radius: 12), icon = NSImageView(), mark = Mark(22), alias = Caps(), dot = Box(radius: 2.5)
     private var index = 0
     /// The app's path, or the symbol of what isn't one.
     private var picture: String?
@@ -124,7 +125,8 @@ final class ResultCell: NSView {
         self.launcher = launcher
         super.init(frame: .zero)
         icon.imageScaling = .scaleProportionallyUpOrDown
-        for v in [part, back, icon, name, dot, aside, alias] { addSubview(v) }
+        for v in [part, back, icon, mark, name, dot, aside, alias] { addSubview(v) }
+        mark.translatesAutoresizingMaskIntoConstraints = true
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
     }
@@ -145,8 +147,8 @@ final class ResultCell: NSView {
         let was = on
         index = i
         on = i == s.selected
-        part.isHidden = !s.headed(i)
-        if s.headed(i) { part.say(s.part(i), l.soft) }
+        part.isHidden = !s.lined(i)
+        if s.lined(i) { part.say(s.part(i), l.soft) }
         back.fill = on ? l.selected : nil
         let shows = app?.path ?? Self.symbol(row), hidden = app.map { s.hidden($0.path) } ?? false
         if picture != shows {
@@ -158,7 +160,11 @@ final class ResultCell: NSView {
         icon.contentTintColor = app == nil ? l.text : nil
         icon.alphaValue = hidden ? 0.55 : 1
         if case .answer = row { answer = true } else { answer = false }
-        icon.isHidden = answer
+        var ours = false
+        if case .cue = row { ours = true }
+        icon.isHidden = answer || ours
+        mark.isHidden = !ours
+        mark.draw(l)
         name.font = .systemFont(ofSize: answer ? 44 : 16, weight: on || answer ? .semibold : .medium)
         name.say(title, l.text)
         dot.isHidden = !s.isOpen(i) || naming
@@ -190,6 +196,8 @@ final class ResultCell: NSView {
         case .update: "arrow.down.circle"
         case .answer: "equal"
         case .web: "globe"
+        // Those have the Q.
+        case .cue: "q.circle"
         }
     }
 
@@ -200,6 +208,7 @@ final class ResultCell: NSView {
         part.frame = CGRect(x: 10, y: (top - part.fittingSize.height) / 2, width: bounds.width - 20, height: part.fittingSize.height)
         back.frame = CGRect(x: 0, y: top, width: bounds.width, height: bounds.height - top)
         if !(icon.layer?.animationKeys()?.isEmpty == false) && icon.frame.minY != iconFrame.minY { icon.frame = iconFrame }
+        put(mark, 15, CGSize(width: 22, height: 22))
         var right = bounds.width - 14
         for v in [aside, alias] where !v.isHidden {
             let size = v.fittingSize

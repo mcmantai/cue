@@ -33,6 +33,79 @@ import Testing
         #expect(b.mac.bound == Hotkey() && s.prefs.hotkey == Hotkey() && b.saved.hotkey == Hotkey())
     }
 
+    @Test func theSettingsAreChangedWithTheArrowsAndReturn() {
+        b.press(.char(","), .cmd)
+        func now() -> Setting { s.settings[s.chosen] }
+        #expect(now() == .shortcut && s.value(.shortcut) == "⌥ Space")
+        b.press(.enter)
+        #expect(s.recording && s.value(.shortcut) == "Press keys…")
+        // A click elsewhere only ends that.
+        s.send(.press(1))
+        #expect(!s.recording && now() == .theme && s.prefs.theme == .system)
+        b.press(.left)
+        #expect(s.prefs.theme == .system)
+        b.press(.right)
+        #expect(s.prefs.theme == .light && b.saved.theme == .light)
+        b.press(.enter)
+        b.press(.enter)
+        #expect(s.prefs.theme == .system)
+        b.press(.tab)
+        b.press(.right)
+        #expect(now() == .login && s.login == .on)
+        b.press(.right)
+        #expect(s.login == .on)
+        b.press(.down)
+        s.send(.choose(3))
+        #expect(now() == .web && s.engine == .off)
+        b.press(.down)
+        b.press(.enter)
+        #expect(s.page == .yours)
+        b.press(.escape)
+        #expect(s.page == .settings && now() == .yours)
+        b.press(.down)
+        b.press(.left)
+        #expect(now() == .updates && !s.prefs.updates && s.value(.updates) == "Off")
+        b.press(.enter)
+        #expect(s.work == .checking)
+        s.send(.updateChecked(version: "0.0.7", notes: ""))
+        #expect(s.note(.updates) == "Cue is up to date")
+        b.press(.down)
+        b.press(.down)
+        b.press(.enter)
+        #expect(now() == .quit && b.mac.asked.last == "quit Cue")
+        b.press(.down)
+        b.press(.up)
+        #expect(now() == .quit)
+        #expect(s.listHeight <= Launcher.height - Launcher.said)
+    }
+
+    @Test func settingsAreFoundByWhatTheyCanBe() {
+        b.press(.char(","), .cmd)
+        for (text, found) in [("goo", [Setting.web]), ("dark", [.theme]), ("hidden", [.yours]), ("quit", [.quit]), ("zzz", [])] {
+            s.send(.typed(text))
+            #expect(s.settings == found)
+        }
+        for k in [Key.enter, .down, .right] { b.press(k) }
+        #expect(s.page == .settings && s.query.isEmpty)
+        b.press(.escape)
+        #expect(s.page == .settings && s.settings.count == 8)
+    }
+
+    @Test func opensAtLoginOnlyOnceMacOSWasTold() {
+        b.mac.login = .needsApproval
+        b.press(.char(","), .cmd)
+        #expect(s.saying.text.hasPrefix("Allow Cue") && s.verb(.login) == "Open Login Items" && s.option(.login) == 1)
+        b.mac.login = .unavailable
+        b.press(.escape)
+        b.press(.char(","), .cmd)
+        #expect(s.options(.login).isEmpty && s.value(.login) == "Not available")
+        b.press(.down)
+        b.press(.down)
+        b.press(.enter)
+        b.press(.right)
+        #expect(s.login == .unavailable)
+    }
+
     @Test func escapeGoesBackFromTheSettingsToTheSearch() {
         b.press(.char(","), .cmd)
         b.press(.escape)

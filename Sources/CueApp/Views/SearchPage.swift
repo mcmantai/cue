@@ -1,12 +1,14 @@
 import AppKit
 import CueCore
 
-/// A search field over the list of apps. The field is also where an alias is typed.
+/// A search field over a list: of the apps, the settings, or your apps. The field is also where an alias is typed.
 final class SearchPage: Box, NSTextFieldDelegate {
     private let launcher: Launcher
     let field = NSTextField()
     private let mark = Mark(24), picture = NSImageView()
     let results: Results
+    private let settingLines: SettingLines, own: OwnLines
+    private let back: Back, part = label(12)
     private let none = label(14), said = label(13)
     /// What is right of the field: other places to go, or what to do with the alias.
     private let tools = NSStackView(), dev = label(12), hint: Button, settings: Press, gear = NSImageView()
@@ -16,6 +18,9 @@ final class SearchPage: Box, NSTextFieldDelegate {
     init(_ s: Launcher) {
         launcher = s
         results = Results(s)
+        settingLines = SettingLines(s)
+        own = OwnLines(s)
+        back = Back(s)
         more = ActionsMenu(s)
         hint = Button("Update", radius: 14, weight: .semibold) { s.send(.openUpdate) }
         settings = Press("Settings", radius: 9) { s.send(.openSettings) }
@@ -33,6 +38,7 @@ final class SearchPage: Box, NSTextFieldDelegate {
         if #available(macOS 15.2, *) { field.allowsWritingTools = false }
         field.isAutomaticTextCompletionEnabled = false
         field.delegate = self
+        own.field.delegate = self
         gear.image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
         settings.fill(with: gear)
         dev.stringValue = "Cue Dev"
@@ -41,8 +47,8 @@ final class SearchPage: Box, NSTextFieldDelegate {
         tools.distribution = .fill
         for v in [dev, hint, settings.fixed(width: 36, height: 32), cancel, save] { tools.addArrangedSubview(v) }
         // What covers the launcher while the menu is open lies over everything else.
-        for v in [mark, picture, field, tools, results, none, said, more] { addSubview(v) }
-        for v in [mark, tools] { v.translatesAutoresizingMaskIntoConstraints = true }
+        for v in [mark, back, picture, field, tools, part, results, settingLines, own, none, said, more] { addSubview(v) }
+        for v in [mark, back, tools] { v.translatesAutoresizingMaskIntoConstraints = true }
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -51,43 +57,63 @@ final class SearchPage: Box, NSTextFieldDelegate {
         let w = bounds.width, top = Launcher.top, talks = !said.isHidden
         let h = bounds.height - (talks ? Launcher.said : 0)
         mark.frame = CGRect(x: 22, y: 22, width: 24, height: 24)
+        back.frame = CGRect(x: 14, y: 16, width: 36, height: 36)
         picture.frame = CGRect(x: 20, y: 20, width: 28, height: 28)
         let beside = tools.fittingSize.width
         tools.frame = CGRect(x: w - 14 - beside, y: 16, width: beside, height: 36)
         let size = field.fittingSize.height
         field.frame = CGRect(x: 58, y: (34 - size / 2).rounded(), width: w - 58 - beside - 26, height: size)
-        results.frame = CGRect(x: 8, y: top, width: w - 16, height: h - top - Launcher.foot)
+        let start = launcher.page == .search ? launcher.listTop : top
+        part.frame = CGRect(x: 18, y: top + (Launcher.head - part.fittingSize.height) / 2, width: w - 36, height: part.fittingSize.height)
+        for v in [results, settingLines, own] { v.frame = CGRect(x: 8, y: start, width: w - 16, height: h - start) }
         let empty = none.fittingSize
         none.frame = CGRect(x: (w - empty.width) / 2, y: top + (h - top - Launcher.foot - empty.height) / 2, width: empty.width, height: empty.height)
         said.frame = CGRect(x: 22, y: h + 2, width: w - 44, height: said.fittingSize.height)
         more.frame = bounds
     }
 
-    /// Where the selected app is, from the top left of the window. Its colour comes from there.
+    /// Where the selected row is, from the top left of the window. The colour comes from there.
     var spot: CGPoint {
         let s = launcher
-        return CGPoint(x: 110, y: Launcher.top + s.above(s.selected + 1) - s.offset - Launcher.row / 2)
+        let y = switch s.page {
+        case .settings: Launcher.top + s.settings.prefix(s.chosen + 1).reduce(0) { $0 + Launcher.settingRow + (s.part($1).isEmpty ? 0 : Launcher.head) } - Launcher.settingRow / 2
+        case .yours: Launcher.top + s.ownAbove(s.owned + 1) - s.ownScroll - Launcher.row / 2
+        default: s.listTop + s.above(s.selected + 1) - s.offset - Launcher.row / 2
+        }
+        return CGPoint(x: 110, y: y)
     }
 
+    /// Where typing goes now, unless nothing is typed.
+    var typing: NSTextField? { launcher.menu ? nil : launcher.page == .yours && !launcher.naming.isEmpty ? own.field : field }
+
     func draw(_ l: Look) {
-        let s = launcher, naming = !s.naming.isEmpty, hinting = s.hinting && !naming && s.query.isEmpty
-        mark.isHidden = naming
+        let s = launcher, home = s.page == .search, naming = home && !s.naming.isEmpty, hinting = home && s.hinting && !naming && s.query.isEmpty
+        mark.isHidden = naming || !home
+        back.isHidden = home
+        back.draw(l)
         // The Q of an update pulses.
         mark.draw(l, still: s.calm || !hinting)
         picture.isHidden = !naming
         if naming { picture.image = CueApp.icon(of: s.naming) }
-        drawField(l, naming ? s.draft : s.query, hint: naming ? s.aboutAlias : s.engine == .off ? "Apps or math" : "Apps, math or the web")
+        if !home { drawField(l, s.filter, hint: s.page == .settings ? "Search settings" : "Find any app") }
+        else { drawField(l, naming ? s.draft : s.query, hint: naming ? s.aboutAlias : s.engine == .off ? "Apps or math" : "Apps, math or the web") }
 
-        results.isHidden = s.found.isEmpty
-        none.isHidden = !s.found.isEmpty
-        let typed = s.query.trimmingCharacters(in: .whitespaces)
-        none.say(s.apps.isEmpty ? "No apps found" : typed.isEmpty ? "Every app is hidden" : "No apps match “\(typed)”", l.soft)
+        let empty = home ? s.found.isEmpty : s.page == .settings ? s.settings.isEmpty : s.yours.isEmpty
+        results.isHidden = !home || empty
+        settingLines.isHidden = s.page != .settings || empty
+        own.isHidden = s.page != .yours || empty
+        part.isHidden = !home || s.partInSight.isEmpty
+        part.say(s.partInSight, l.soft)
+        none.isHidden = !empty
+        let typed = (home ? s.query : s.filter).trimmingCharacters(in: .whitespaces)
+        none.say(s.page == .settings ? "No setting matches “\(typed)”" : !home && typed.isEmpty ? "Type an app’s name to make it a favorite, give it an alias or hide it."
+            : s.apps.isEmpty ? "No apps found" : typed.isEmpty ? "Every app is hidden" : "No apps match “\(typed)”", l.soft)
         let saying = s.saying
         said.isHidden = saying.text.isEmpty
         said.say(saying.text, saying.bad ? l.bad : l.soft)
 
         // Cue Dev says so, to tell it from the released Cue, which has nothing here.
-        dev.isHidden = !s.dev || hinting || naming || !s.query.isEmpty
+        dev.isHidden = !home || !s.dev || hinting || naming || !s.query.isEmpty
         dev.textColor = l.soft
         hint.isHidden = !hinting
         // In the selected app's colour, to be noticed.
@@ -95,7 +121,7 @@ final class SearchPage: Box, NSTextFieldDelegate {
         bright.fill = l.selected
         bright.fillHover = l.selected
         hint.draw(bright, s.work == .installing ? "Updating…" : "\(s.newest) is ready", filled: true)
-        settings.isHidden = naming
+        settings.isHidden = naming || !home
         settings.hover = l.hover
         gear.contentTintColor = l.soft
         save.isHidden = !naming
@@ -106,7 +132,9 @@ final class SearchPage: Box, NSTextFieldDelegate {
 
         needsLayout = true
         layoutSubtreeIfNeeded()
-        if !results.isHidden { results.draw(l) }
+        if !results.isHidden { results.draw(l); results.fade(s.more) }
+        if !settingLines.isHidden { settingLines.draw(l) }
+        if !own.isHidden { own.draw(l); own.fade(s.more) }
         more.draw(l)
     }
 
@@ -126,8 +154,8 @@ final class SearchPage: Box, NSTextFieldDelegate {
         editor.isAutomaticTextReplacementEnabled = false
     }
 
-    func controlTextDidChange(_ notification: Notification) { launcher.send(.typed(field.stringValue)) }
+    func controlTextDidChange(_ notification: Notification) { if let typing { launcher.send(.typed(typing.stringValue)) } }
 
     /// Whether letters are being put together, as in Japanese. Then every key is for that.
-    var composing: Bool { (field.currentEditor() as? NSTextView)?.hasMarkedText() == true }
+    var composing: Bool { (typing?.currentEditor() as? NSTextView)?.hasMarkedText() == true }
 }

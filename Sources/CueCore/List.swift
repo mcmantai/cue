@@ -6,14 +6,16 @@ extension Launcher {
     /// The search field's part of the window.
     public static let top: CGFloat = 66
     /// The most the window is high.
-    public static let height: CGFloat = 472
+    public static let height: CGFloat = 510
     public static let row: CGFloat = 44
     /// What a sum comes to is written large.
     public static let answer: CGFloat = row * 2
     /// The line that says "Favorites", "Recent" or "All apps", above the first app it is about.
     public static let head: CGFloat = row / 2
-    /// Below the list.
+    /// Below the last app.
     public static let foot: CGFloat = 10
+    /// How much of the list fades out where it goes on below. The selected app stays clear of it.
+    public static let fade: CGFloat = 32
     /// A line below everything else, that says what was done or went wrong.
     public static let said: CGFloat = 32
     /// The most apps in sight.
@@ -30,16 +32,36 @@ extension Launcher {
     /// The name of the part of the list that starts at app `i`.
     public func part(_ i: Int) -> String { i < favorites ? "Favorites" : i < favorites + recent ? "Recent" : "All apps" }
 
+    /// Whether that line is in the list. The first has a place of its own above it, where the name of the part in sight stays.
+    public func lined(_ i: Int) -> Bool { i > 0 && headed(i) }
+
+    /// The room for that name, and where the list starts below it.
+    private var pinned: CGFloat { headed(0) ? Self.head : 0 }
+    public var listTop: CGFloat { Self.top + pinned }
+
+    /// The name of the part of the list that is in sight, or "" when it has no parts.
+    public var partInSight: String {
+        guard headed(0) else { return "" }
+        let i = found.indices.last { headed($0) && above($0) + (lined($0) ? Self.head / 2 : 0) <= offset }
+        return part(i ?? 0)
+    }
+
     public func rowHeight(_ i: Int) -> CGFloat {
         if case .answer = found[i] { return Self.answer }
-        return headed(i) ? Self.row + Self.head : Self.row
+        return lined(i) ? Self.row + Self.head : Self.row
     }
 
     /// How far down the list app `i` starts, its line included.
     public func above(_ i: Int) -> CGFloat { found.indices.prefix(i).reduce(0) { $0 + rowHeight($1) } }
 
-    /// How high the list is on screen.
-    var view: CGFloat { min(above(found.count), CGFloat(Self.rows) * Self.row) }
+    /// How high the list is with everything in it, and how much of that is on screen.
+    var total: CGFloat { above(found.count) + Self.foot }
+    var view: CGFloat { min(total, CGFloat(Self.rows) * Self.row - pinned + Self.foot) }
+
+    /// Whether the list goes on above and below what is in sight.
+    public var more: (above: Bool, below: Bool) {
+        page == .yours ? (ownScroll > 0, ownScroll + ownView < ownTotal) : (offset > 0, offset + view < total)
+    }
 
     /// About how many apps are in sight.
     var inSight: Int { min(found.count, favorites + recent > 0 ? Self.rows - 1 : Self.rows) }
@@ -62,12 +84,26 @@ extension Launcher {
     }
 
     /// What there is to say below everything else, and whether it is that something went wrong.
-    public var saying: (text: String, bad: Bool) { launchProblem.isEmpty ? (note, false) : (launchProblem, true) }
+    public var saying: (text: String, bad: Bool) {
+        switch page {
+        case .settings: (settingsProblem, true)
+        case .yours: (launchProblem.isEmpty ? saveProblem : launchProblem, true)
+        default: launchProblem.isEmpty ? (note, false) : (launchProblem, true)
+        }
+    }
 
-    /// How high the window is with the search in it: as high as the apps in sight, with room for one line when there are none.
+    /// Whether the page is a list below the search field. The settings and your apps are too.
+    public var listed: Bool { [.search, .settings, .yours].contains(page) }
+
+    /// How high the window is with a list in it: as high as what is in sight, with room for one line when there is nothing.
     /// The other pages are as high as what is on them.
-    public var searchHeight: CGFloat {
-        Self.top + max(Self.row, view) + Self.foot + (saying.text.isEmpty ? 0 : Self.said)
+    public var listHeight: CGFloat {
+        let list = switch page {
+        case .settings: settings.reduce(Self.foot) { $0 + Self.settingRow + (part($1).isEmpty ? 0 : Self.head) }
+        case .yours: ownView
+        default: pinned + view
+        }
+        return Self.top + max(Self.row + Self.foot, list) + (saying.text.isEmpty ? 0 : Self.said)
     }
 
     /// The selected app's position in `apps`, or nil when what is selected isn't an app.
@@ -101,7 +137,7 @@ extension Launcher {
         found = query.trimmed.isEmpty ? everything().map(Row.app) : rows(sift(Apps.search(apps, query)))
     }
 
-    private var shownFavorites: [Int] { prefs.favorites.filter { !hidden($0) }.compactMap(find) }
+    var shownFavorites: [Int] { prefs.favorites.filter { !hidden($0) }.compactMap(find) }
 
     /// Every app: the favorites, then the last few opened, then the others by name.
     private func everything() -> [Int] {
@@ -128,6 +164,14 @@ extension Launcher {
             if let i = find(a.path), !out.contains(i) { out.append(i) }
         }
         return out + rest.filter { !out.contains($0) }
+    }
+
+    /// Makes the list again, with the same row selected.
+    func refresh() {
+        let was = selected, path = app(selected)?.path
+        refilter()
+        selected = max(0, min(was, found.count - 1))
+        if let path { select(path) } else { intoSight() }
     }
 
     /// Selects the app at `path` if it is in the list, and brings it into sight.
@@ -157,9 +201,24 @@ extension Launcher {
         intoSight()
     }
 
+    /// Selects the first app of the next part of the list, or of the one before, and brings that part to the top.
+    func jump(_ by: Int) {
+        let starts = found.indices.filter(headed)
+        guard let now = starts.lastIndex(where: { $0 <= selected }) else { return }
+        selected = starts[(now + by + starts.count) % starts.count]
+        offset = min(above(selected) + (lined(selected) ? Self.head : 0), total - view)
+    }
+
     private func intoSight() {
         guard found.indices.contains(selected) else { return }
-        let top = above(selected), end = top + rowHeight(selected)
-        if top < offset { offset = top } else if end > offset + view { offset = end - view }
+        // The name of its part is above the list, so the line needn't be in sight.
+        let top = above(selected) + (lined(selected) ? Self.head : 0), end = above(selected + 1)
+        offset = Self.sight(top, end, offset, view, total)
+    }
+
+    /// How far down to scroll a list to have what is from `top` to `end` in sight, clear of the edge that fades.
+    static func sight(_ top: CGFloat, _ end: CGFloat, _ offset: CGFloat, _ view: CGFloat, _ total: CGFloat) -> CGFloat {
+        let end = min(total, end + fade)
+        return top < offset ? top : end > offset + view ? end - view : offset
     }
 }

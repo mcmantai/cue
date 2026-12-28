@@ -3,27 +3,15 @@ extension Launcher {
     /// The most characters in an alias, so that it leaves room for the app's name.
     private static let longest = 20
 
-    func favorite(_ path: String) -> Bool { prefs.favorites.contains(path) }
+    public func favorite(_ path: String) -> Bool { prefs.favorites.contains(path) }
 
     public func hidden(_ path: String) -> Bool { prefs.hidden.contains(path) }
-
-    /// The positions in `apps` of the hidden apps that are still there.
-    public var hiddenApps: [Int] { apps.indices.filter { hidden(apps[$0].path) } }
 
     /// The app's alias, or "".
     public func alias(_ path: String) -> String { prefs.aliases.first { $0.path == path }?.name ?? "" }
 
     /// The position in `apps` of the app at `path`, if it is still there.
     func find(_ path: String) -> Int? { apps.firstIndex { $0.path == path } }
-
-    /// Brings back app `i`, from the page that lists the hidden ones.
-    func unhide(_ i: Int) {
-        guard apps.indices.contains(i) else { return }
-        prefs.hidden.removeAll { $0 == apps[i].path }
-        save()
-        note = ""
-        refilter()
-    }
 
     /// Saves the choice and says what it did, or that it couldn't be saved.
     private func settle(_ said: String) {
@@ -34,8 +22,7 @@ extension Launcher {
 
     func turnFavorite(_ path: String) {
         let on = favorite(path)
-        prefs.favorites.removeAll { $0 == path }
-        if !on { prefs.favorites.append(path) }
+        setFavorite(path, !on)
         refilter()
         settle(on ? "Removed from Favorites" : "Added to Favorites")
         select(path)
@@ -44,23 +31,38 @@ extension Launcher {
     /// Changes places with the favorite beside it. One whose app is gone keeps its place.
     func moveFavorite(_ by: Int) {
         let to = selected + by
-        guard selected < favorites && (0..<favorites).contains(to),
-              let a = app(selected).flatMap({ prefs.favorites.firstIndex(of: $0.path) }),
-              let b = app(to).flatMap({ prefs.favorites.firstIndex(of: $0.path) }) else { return }
-        prefs.favorites.swapAt(a, b)
+        guard selected < favorites && (0..<favorites).contains(to), let a = app(selected), let b = app(to) else { return }
+        swapFavorites(a.path, b.path)
         settle("")
         found.swapAt(selected, to)
         step(by)
     }
 
+    func swapFavorites(_ a: String, _ b: String) {
+        guard let i = prefs.favorites.firstIndex(of: a), let j = prefs.favorites.firstIndex(of: b) else { return }
+        prefs.favorites.swapAt(i, j)
+    }
+
+    func setFavorite(_ path: String, _ on: Bool) {
+        prefs.favorites.removeAll { $0 == path }
+        if on {
+            prefs.favorites.append(path)
+            prefs.hidden.removeAll { $0 == path }
+        }
+    }
+
+    func setHidden(_ path: String, _ on: Bool) {
+        prefs.hidden.removeAll { $0 == path }
+        if on {
+            prefs.hidden.append(path)
+            prefs.favorites.removeAll { $0 == path }
+        }
+    }
+
     /// A hidden app stops being a favorite. Its alias still finds it, as its full name does.
     func turnHidden(_ app: App) {
         let on = hidden(app.path)
-        prefs.hidden.removeAll { $0 == app.path }
-        if !on {
-            prefs.hidden.append(app.path)
-            prefs.favorites.removeAll { $0 == app.path }
-        }
+        setHidden(app.path, !on)
         settle(on ? "\(app.name) is back in the list" : "\(app.name) is hidden. You can bring it back in Settings.")
         refilter()
         if on { select(app.path) }
@@ -69,13 +71,13 @@ extension Launcher {
     /// What the alias being typed is for.
     public var aboutAlias: String { target.map { "Alias for \(apps[$0].name)" } ?? "Alias" }
 
-    /// Turns the search field into the place to type the app's alias.
+    /// Turns the search field into the place to type the app's alias. Among your apps, that is beside its name.
     func startNaming(_ path: String) {
         naming = path
         draft = alias(path)
         note = ""
         launchProblem = ""
-        refilter()
+        if page == .search { refilter() }
     }
 
     /// Back to the search, with the app selected.
@@ -85,6 +87,7 @@ extension Launcher {
         naming = ""
         draft = ""
         launchProblem = ""
+        if page != .search { return }
         refilter()
         select(path)
     }
@@ -106,6 +109,11 @@ extension Launcher {
             aliases.append(Alias(name: name, path: path))
         }
         prefs.aliases = aliases
+        if page == .yours {
+            stopNaming()
+            keep(path)
+            return
+        }
         query = ""
         stopNaming()
         let app = find(path).map { apps[$0].name } ?? "it"

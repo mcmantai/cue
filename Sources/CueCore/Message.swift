@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// What the window is showing.
-public enum Page: Sendable { case search, settings, update, notes, hidden }
+public enum Page: Sendable { case search, settings, update, notes, yours }
 
 public enum Message: Sendable {
     /// The shortcut was pressed.
@@ -9,6 +9,15 @@ public enum Message: Sendable {
     case hide
     case typed(String)
     case step(Int)
+    /// To the next part of the list, or the one before.
+    case jump(Int)
+    /// Chooses an option of the selected setting: this one, or the one beside it. Among your apps, goes to the next control.
+    case choose(Int)
+    case turn(Int)
+    /// Does what this setting is for.
+    case press(Int)
+    /// Uses a control of one of your apps.
+    case use(Int, Control)
     /// The list was scrolled this far down.
     case scrolled(CGFloat)
     case launch(Int)
@@ -32,14 +41,13 @@ public enum Message: Sendable {
     case leaveAlias
     case focus(Bool)
     case openSettings
-    /// To the search, from another page.
+    /// To the page this one was opened from.
     case back
     case openUpdate
     /// To what is new in this version.
     case openNotes
-    /// To the hidden apps, and one of them back to the list.
-    case openHidden
-    case unhide(Int)
+    /// To the favorites, aliases and hidden apps.
+    case openYours
     case checkNow
     case watchUpdates
     case update
@@ -67,7 +75,7 @@ public enum Message: Sendable {
     case notes(String?)
 }
 
-public enum Key: Equatable, Sendable { case down, up, pageDown, pageUp, enter, escape, char(Character) }
+public enum Key: Equatable, Sendable { case down, up, left, right, pageDown, pageUp, enter, escape, tab, char(Character) }
 
 extension Launcher {
     /// What a key does on the page that is showing, or nil when it is for typing.
@@ -85,12 +93,15 @@ extension Launcher {
                 }
             }
             switch (key, mods) {
-            case (.escape, []): return .hide
+            // What was typed goes first.
+            case (.escape, []): return query.isEmpty ? .hide : .typed("")
             case (.char(","), .cmd): return .openSettings
             case (.char("k"), .cmd): return .actions
             case (.char("c"), [.cmd, .shift]): return .act(.copyPath)
             case (.down, []): return .step(1)
             case (.up, []): return .step(-1)
+            case (.tab, []): return .jump(1)
+            case (.tab, .shift): return .jump(-1)
             case (.pageDown, []): return .step(inSight)
             case (.pageUp, []): return .step(-inSight)
             case (.enter, []): return .launchSelected
@@ -103,11 +114,36 @@ extension Launcher {
                 return .launch(firstInSight + n - 1)
             default: return nil
             }
-        case .settings: return (key == .escape && mods == []) || (key == .char(",") && mods == .cmd) ? .back : nil
+        case .settings:
+            switch (key, mods) {
+            case (.char(","), .cmd): return .back
+            case (.enter, []): return .press(chosen)
+            default: return listMessage(key, mods)
+            }
+        case .yours:
+            if !naming.isEmpty { return mods != [] ? nil : key == .escape ? .leaveAlias : key == .enter ? .saveAlias : nil }
+            switch (key, mods) {
+            case (.enter, []): return .use(owned, control)
+            case (.down, .opt): return .moveFavorite(1)
+            case (.up, .opt): return .moveFavorite(-1)
+            default: return listMessage(key, mods)
+            }
         case .update:
-            if key == .escape && mods == [] { return work == .installing ? .back : .notNow }
+            if key == .escape && mods == [] { return .back }
             return key == .enter && mods == [] && work != .installing ? .update : nil
-        case .notes, .hidden: return key == .escape && mods == [] ? .openSettings : nil
+        case .notes: return key == .escape && mods == [] ? .back : nil
+        }
+    }
+
+    /// What is the same in the settings and in your apps.
+    private func listMessage(_ key: Key, _ mods: Mods) -> Message? {
+        switch (key, mods) {
+        case (.escape, []): filter.isEmpty ? .back : .typed("")
+        case (.down, []), (.tab, []): .step(1)
+        case (.up, []), (.tab, .shift): .step(-1)
+        case (.left, []): .turn(-1)
+        case (.right, []): .turn(1)
+        default: nil
         }
     }
 

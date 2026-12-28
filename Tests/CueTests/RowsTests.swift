@@ -62,7 +62,7 @@ import Testing
 
     @Test func theWebIsOnlySearchedWhenNothingElseMatches() {
         b.type(" c++ & café ")
-        #expect(b.names == ["Search Google for “c++ & café”"] && s.verb(0) == "Search" && s.searchHeight == Launcher.top + Launcher.row + Launcher.foot)
+        #expect(b.names == ["Search Google for “c++ & café”"] && s.verb(0) == "Search" && s.listHeight == Launcher.top + Launcher.row + Launcher.foot)
         #expect(!b.mac.asked.contains { $0.hasPrefix("browse") })
         b.press(.enter)
         #expect(!s.shown && b.mac.asked.last == "browse https://www.google.com/search?q=c%2B%2B%20%26%20caf%C3%A9")
@@ -86,6 +86,35 @@ import Testing
         b.toggle()
         b.type("zzz")
         #expect(s.found.isEmpty)
+    }
+
+    @Test func cuesOwnPagesAreFoundByTypingBelowTheApps() {
+        let b = Bench(more: ["System Settings"]), s = b.s
+        b.type("se")
+        // Two letters are too few.
+        #expect(b.names == ["System Settings"])
+        b.type("t")
+        #expect(b.names == ["System Settings", "Cue Settings"] && s.verb(1) == "Open")
+        b.press(.down)
+        #expect(s.target == nil && s.accent == 0)
+        b.press(.char("k"), .cmd)
+        #expect(!s.menu)
+        b.press(.enter)
+        #expect(s.page == .settings && s.shown)
+        // Back to where it was found.
+        b.press(.escape)
+        #expect(s.page == .search && s.query == "set" && s.selected == 1)
+        for (text, page) in [("what", Page.notes), ("your apps", .yours)] {
+            s.send(.typed(text))
+            b.press(.enter)
+            #expect(s.page == page)
+            b.press(.escape)
+        }
+        s.send(.typed("quit cue"))
+        #expect(b.names == ["Quit Cue"] && s.verb(0) == "Quit")
+        b.press(.enter)
+        #expect(b.mac.asked.last == "quit Cue")
+        #expect(b.saved.recent.isEmpty)
     }
 
     @Test func aTakenBackUpdateLeavesTheList() {

@@ -39,6 +39,7 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 | --- | --- |
 | <kbd>⌥</kbd> <kbd>Space</kbd> | Open or close Cue |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Choose an app |
+| <kbd>Tab</kbd> | Jump to the next part of the list: Favorites, Recent or All apps |
 | <kbd>Return</kbd> | Open it, or switch to it |
 | <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>8</kbd> | Open one of the eight in sight. Hold <kbd>⌘</kbd> to see their numbers |
 | <kbd>⌥</kbd> <kbd>↑</kbd>, <kbd>⌥</kbd> <kbd>↓</kbd> | Move the selected favorite up or down |
@@ -46,7 +47,7 @@ Download `Cue.zip` from [Releases](https://github.com/mcmantai/cue/releases), un
 | <kbd>⌘</kbd> <kbd>Return</kbd> | Show it in Finder |
 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>C</kbd> | Copy its path |
 | <kbd>⌘</kbd> <kbd>,</kbd> | Settings |
-| <kbd>Esc</kbd> | Go back, or close Cue |
+| <kbd>Esc</kbd> | Clear what you typed, go back, or close Cue |
 
 <p align="center">
   <picture>
@@ -68,7 +69,16 @@ To make Cue your own, right-click an app, or select it and press <kbd>⌘</kbd> 
 
 - **Add to Favorites** keeps it at the top of the list. To change their order, select one and press <kbd>⌥</kbd> <kbd>↑</kbd> or <kbd>⌥</kbd> <kbd>↓</kbd>.
 - **Set alias…** gives it a short name of yours. The app shows up as you type it, and comes first once you have typed it all.
-- **Hide** takes it out of Cue. Hidden apps are listed in the settings, where you can bring them back. Typing an app's full name finds it too.
+- **Hide** takes it out of Cue. Typing its full name still finds it.
+
+Your apps, in the settings, has all of these in one place. Type there to find any other app, choose the star, the alias or Hide with <kbd>←</kbd> and <kbd>→</kbd>, and press <kbd>Return</kbd>.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/yours-dark.png">
+    <img src="docs/yours-light.png" width="726" alt="Your apps: the favorites, then an app with an alias, then the hidden ones. The selected app has a star, its alias and a Hide button">
+  </picture>
+</p>
 
 Type a sum, such as `18*24` or `(3+4)/2`, and press <kbd>Return</kbd> to copy the answer. Cue knows `+`, `-`, `*`, `/`, `^`, `%` and brackets, and `200+10%` is 220, as on a calculator.
 
@@ -85,25 +95,28 @@ Pointing at an app selects it too. Cue takes on the color of the selected app's 
 
 The window is frosted glass, or Liquid Glass on macOS 26, so your desktop shows through. If Reduce transparency is on in System Settings, Cue stays solid.
 
-Cue has no Dock icon. To quit it, open the settings and click Quit Cue.
+Cue's own pages are found by typing too: `settings`, `new` for what's new, `your` for your apps, and `quit`.
+
+Cue has no Dock icon. To quit it, type `quit` and choose Quit Cue, which is in the settings too.
 
 ## Settings
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.png">
-    <img src="docs/settings-light.png" width="726" alt="Cue's settings: shortcut, theme, web search, open at login, check for updates and hidden apps">
+    <img src="docs/settings-light.png" width="726" alt="Cue's settings in a list, each with what it is set to. Theme is selected and shows System, Light and Dark">
   </picture>
 </p>
 
-- **Shortcut:** click it and press the new keys. To use <kbd>⌘</kbd> <kbd>Space</kbd>, first turn off Spotlight's shortcut in System Settings › Keyboard › Keyboard Shortcuts.
-- **Theme:** light, dark, or the same as your Mac.
-- **Web search:** Google, DuckDuckGo or Bing, or off if Cue should only find apps.
-- **Open at login:** move Cue to Applications before turning this on.
-- **Check for updates:** Cue looks on GitHub once a day. When there is a new version, Cue says so beside the search field. Click that to see what's new, then update or say not now. Nothing is installed unless you say yes.
-- **Hidden apps:** the apps you left out of the list, each with a button to bring it back. Only there once you have hidden one.
+Press <kbd>↑</kbd> and <kbd>↓</kbd> to choose a setting, <kbd>←</kbd> and <kbd>→</kbd> to change it, and <kbd>Return</kbd> to do what it says on the right. Typing finds a setting, also by what it can be: `dark` finds Theme.
 
-Click the version at the bottom to see what's new in it.
+- **Shortcut:** press <kbd>Return</kbd> or click it, then press the new keys. To use <kbd>⌘</kbd> <kbd>Space</kbd>, first turn off Spotlight's shortcut in System Settings › Keyboard › Keyboard Shortcuts.
+- **Theme:** light, dark, or the same as your Mac.
+- **Open at login:** move Cue to Applications before turning this on.
+- **Web search:** Google, DuckDuckGo or Bing, or off if Cue should only find apps.
+- **Your apps:** your favorites, aliases and hidden apps.
+- **Updates:** Cue looks on GitHub once a day. When there is a new version, Cue says so beside the search field. Click that to see what's new, then update or say not now, which hides it until the next version. Nothing is installed unless you say yes.
+- **What's new:** what changed in the version you have.
 
 ## License
 
