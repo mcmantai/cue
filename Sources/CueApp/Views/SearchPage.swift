@@ -141,12 +141,14 @@ final class SearchPage: Box, NSTextFieldDelegate {
     /// Typing goes on where it was, so the text is only set when it isn't what was typed.
     private func drawField(_ l: Look, _ text: String, hint: String) {
         field.textColor = l.text
-        field.placeholderAttributedString = NSAttributedString(string: hint, attributes: [.font: NSFont.systemFont(ofSize: 26, weight: .medium), .foregroundColor: l.hint])
         field.setAccessibilityLabel(hint)
         if field.stringValue != text {
             field.stringValue = text
             field.currentEditor()?.selectedRange = NSRange(location: (text as NSString).length, length: 0)
         }
+        // While there is text, the field wouldn't pass a new hint on to what is being typed in, and later show the old one.
+        let new = NSAttributedString(string: hint, attributes: [.font: NSFont.systemFont(ofSize: 26, weight: .medium), .foregroundColor: l.hint])
+        if text.isEmpty && field.placeholderAttributedString != new { field.placeholderAttributedString = new }
         guard let editor = field.currentEditor() as? NSTextView else { return }
         editor.insertionPointColor = l.mark
         editor.isAutomaticSpellingCorrectionEnabled = false

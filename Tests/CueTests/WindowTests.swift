@@ -158,6 +158,30 @@ import Testing
         s.send(.hide)
     }
 
+    @Test func theFieldSaysWhatThePageIsForAlsoWhenItWasOpenedByTyping() {
+        /// What is seen while the field has the keyboard, which macOS keeps apart from the field's own.
+        func hint() -> String? {
+            let field = window.search.field
+            guard let editor = field.currentEditor(), editor.responds(to: Selector(("placeholderAttributedString"))) else { return field.placeholderAttributedString?.string }
+            return (editor.value(forKey: "placeholderAttributedString") as? NSAttributedString)?.string
+        }
+        #expect(hint() == "Apps, math or the web")
+        for c in "cue s" { key(0, String(c)) }
+        key(36)
+        #expect(s.page == .settings && hint() == "Search settings")
+        for c in "you" { key(0, String(c)) }
+        key(36)
+        #expect(s.page == .yours && hint() == "Find any app")
+        key(53)
+        #expect(hint() == "Search settings")
+        // Back to what was typed, which is then taken away letter by letter.
+        key(53)
+        #expect(s.page == .search && s.query == "cue s")
+        for _ in 0..<5 { key(51, "\u{7f}") }
+        #expect(s.query.isEmpty && hint() == "Apps, math or the web")
+        s.send(.hide)
+    }
+
     @Test func theUpdatePageSaysWhenItIsUpdating() {
         func says(_ text: String) -> Bool {
             func find(_ v: NSView) -> Bool { (v as? NSTextField)?.stringValue == text || v.subviews.contains(where: find) }
