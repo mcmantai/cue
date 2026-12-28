@@ -358,7 +358,8 @@ extension NSScrollView {
         mask.endPoint = CGPoint(x: 0.5, y: up ? 0 : 1)
         let solid = NSColor.black.cgColor, clear = NSColor.clear.cgColor
         mask.colors = [on.above ? clear : solid, solid, solid, on.below ? clear : solid]
-        mask.locations = [0, NSNumber(value: Launcher.fade / 2 / h), NSNumber(value: 1 - Launcher.fade / h), 1]
+        let part = Double(Launcher.fade / h), stops: [Double] = [0, part / 2, 1.0 - part, 1]
+        mask.locations = stops.map { NSNumber(value: $0) }
         layer.mask = mask
         CATransaction.commit()
     }
