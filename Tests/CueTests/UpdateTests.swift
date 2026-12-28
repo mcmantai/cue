@@ -45,12 +45,29 @@ import Testing
         #expect(b.name(0) == "Update Cue to 9.0.0")
         b.press(.enter)
         #expect(s.page == .update && s.shown)
+        // Only looking at it doesn't count as a no.
         b.press(.escape)
+        #expect(s.page == .search && s.hinting && b.saved.skipped.isEmpty)
+        s.send(.openUpdate)
+        s.send(.notNow)
         #expect(s.page == .search && s.work == .idle && !s.hinting && b.saved.skipped == "9.0.0")
         found()
         #expect(!s.hinting)
         found("9.0.1")
         #expect(s.hinting)
+    }
+
+    @Test func theUpdateGoesBackToTheSettingsWhenItWasOpenedFromThere() {
+        found()
+        b.press(.char(","), .cmd)
+        s.send(.typed("updates"))
+        #expect(s.settings == [.updates] && s.note(.updates) == "9.0.0 is ready")
+        b.press(.enter)
+        #expect(s.page == .update)
+        b.press(.escape)
+        #expect(s.page == .settings && s.settings[s.chosen] == .updates && s.filter.isEmpty)
+        b.press(.escape)
+        #expect(s.page == .search)
     }
 
     @Test func theUpdateIsFoundByTypingButIsNotListedAmongTheApps() {
@@ -114,6 +131,7 @@ import Testing
         #expect(s.page == .notes && s.reading == .loading && b.mac.asked.last == "notes 0.0.7")
         s.send(.notes(nil))
         #expect(s.reading == .failed)
+        b.press(.escape)
         s.send(.openNotes)
         #expect(s.reading == .loading)
         s.send(.notes("Finds more.\n\n## What's in it\n\n- Type `vsc`."))

@@ -175,14 +175,14 @@ final class Caps: NSStackView {
 
 /// Something to click, that lights up under the pointer.
 class Press: Box {
-    private let action: () -> Void
+    var act: () -> Void
     var rest: NSColor? { didSet { paint() } }
     var hover: NSColor? { didSet { paint() } }
     var enabled = true { didSet { alphaValue = enabled ? 1 : 0.4 } }
     private var inside = false { didSet { paint() } }
 
     init(_ name: String, radius: CGFloat, _ action: @escaping () -> Void) {
-        self.action = action
+        act = action
         super.init(frame: .zero)
         self.radius = radius
         setAccessibilityElement(true)
@@ -203,7 +203,7 @@ class Press: Box {
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { fire() } }
 
-    private func fire() { if enabled { action() } }
+    private func fire() { if enabled { act() } }
     override func accessibilityPerformPress() -> Bool { fire(); return enabled }
     override func isAccessibilityEnabled() -> Bool { enabled }
 
@@ -233,6 +233,12 @@ final class Button: Press {
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    /// For a button wider than its word.
+    func center() {
+        text.alignment = .center
+        text.setContentHuggingPriority(.init(1), for: .horizontal)
+    }
+
     /// On a fill of its own, or on nothing until the pointer is over it.
     func draw(_ l: Look, _ name: String? = nil, filled: Bool = false, color: NSColor? = nil) {
         rest = filled ? l.fill : nil
@@ -240,34 +246,6 @@ final class Button: Press {
         text.say(name ?? text.stringValue, color ?? (filled ? l.text : l.soft))
         if let name { setAccessibilityLabel(name) }
         caps.draw(l)
-    }
-}
-
-final class Toggle: Press {
-    private let knob = Box(radius: 9)
-    private var on = false
-
-    init(_ name: String, _ action: @escaping () -> Void) {
-        super.init(name, radius: 12, action)
-        addSubview(knob)
-        _ = fixed(width: 40, height: 24)
-        setAccessibilityRole(.checkBox)
-        setAccessibilitySubrole(.switch)
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func layout() {
-        super.layout()
-        knob.frame = CGRect(x: on ? 19 : 3, y: 3, width: 18, height: 18)
-    }
-
-    func draw(_ l: Look, on: Bool) {
-        self.on = on
-        rest = on ? l.text : l.fillHover
-        hover = rest
-        knob.fill = on ? l.onText : .white
-        setAccessibilityValue(on)
-        needsLayout = true
     }
 }
 
@@ -347,25 +325,61 @@ func scrolling(_ content: NSView, _ inset: NSEdgeInsets) -> NSScrollView {
     return s
 }
 
+/// The way back to the page before.
+final class Back: Press {
+    private let chevron = NSImageView()
+
+    init(_ s: Launcher) {
+        super.init("Back", radius: 9) { s.send(.back) }
+        chevron.image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 16, weight: .semibold))
+        fill(with: chevron)
+        _ = fixed(width: 36, height: 36)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func draw(_ l: Look) {
+        chevron.contentTintColor = l.soft
+        hover = l.hover
+    }
+}
+
+extension NSScrollView {
+    /// Has what is in it fade out at an edge where it goes on.
+    func fade(_ on: (above: Bool, below: Bool)) {
+        wantsLayer = true
+        guard let layer, on.above || on.below, bounds.height > 0 else { self.layer?.mask = nil; return }
+        let mask = layer.mask as? CAGradientLayer ?? CAGradientLayer(), h = bounds.height
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        mask.frame = bounds
+        // From the top, whichever way the layer measures.
+        let up = !layer.contentsAreFlipped()
+        mask.startPoint = CGPoint(x: 0.5, y: up ? 1 : 0)
+        mask.endPoint = CGPoint(x: 0.5, y: up ? 0 : 1)
+        let solid = NSColor.black.cgColor, clear = NSColor.clear.cgColor
+        mask.colors = [on.above ? clear : solid, solid, solid, on.below ? clear : solid]
+        let part = Double(Launcher.fade / h), stops: [Double] = [0, part / 2, 1.0 - part, 1]
+        mask.locations = stops.map { NSNumber(value: $0) }
+        layer.mask = mask
+        CATransaction.commit()
+    }
+}
+
 /// A page other than the search: the way back and its name, and what is on it.
 class PageView: NSView {
     let launcher: Launcher
     private let title = label(24, .semibold)
-    private let back: Press
-    private let chevron = NSImageView()
+    let back: Back
 
-    init(_ launcher: Launcher, back message: Message) {
+    init(_ launcher: Launcher) {
         self.launcher = launcher
-        back = Press("Back", radius: 8) { launcher.send(message) }
+        back = Back(launcher)
         super.init(frame: .zero)
-        chevron.image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
-        back.fill(with: chevron)
     }
     required init?(coder: NSCoder) { fatalError() }
 
     func lay(_ body: [NSView], headed: Bool = true) {
-        let head = row([back.fixed(width: 32, height: 32), title.filling()], gap: 8, left: 16, right: 24, height: 62)
-        fill(with: column((headed ? [head] : []) + body))
+        fill(with: column((headed ? [row([back, title.filling()], gap: 6, left: 14, right: 24, height: 62)] : []) + body))
     }
 
     /// How high the page is with everything on it in sight.
@@ -376,8 +390,7 @@ class PageView: NSView {
 
     func draw(_ l: Look, _ name: String) {
         title.say(name, l.text)
-        chevron.contentTintColor = l.soft
-        back.hover = l.hover
+        back.draw(l)
     }
 
     /// Draws what the launcher says now.
@@ -396,13 +409,4 @@ func aside(_ text: String, _ l: Look, _ more: [NSView] = []) -> NSView {
     NSLayoutConstraint.activate([v.heightAnchor.constraint(greaterThanOrEqualToConstant: 110), all.centerXAnchor.constraint(equalTo: v.centerXAnchor), all.centerYAnchor.constraint(equalTo: v.centerYAnchor)])
     v.setContentHuggingPriority(.init(1), for: .vertical)
     return v
-}
-
-extension Button {
-    /// For a button wider than its word.
-    func center() {
-        guard let s = subviews.first as? NSStackView, let word = s.arrangedSubviews.first as? NSTextField else { return }
-        word.alignment = .center
-        word.setContentHuggingPriority(.init(1), for: .horizontal)
-    }
 }

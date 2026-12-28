@@ -27,7 +27,7 @@ import Testing
         s.send(.holding(true))
         #expect(s.number(0) == 1 && s.number(7) == 8 && s.number(8) == nil)
         // They count from the first app with at least half of it in sight.
-        s.send(.scrolled(Launcher.row * 1.6 + Launcher.head * 2))
+        s.send(.scrolled(Launcher.row * 1.6 + Launcher.head))
         #expect(s.number(1) == nil && s.number(2) == 1)
         let second = b.name(3)
         b.press(.char("2"), .cmd)
@@ -44,18 +44,18 @@ import Testing
 
     @Test func theWindowIsAsHighAsTheAppsInSightAndItsTopStaysPut() throws {
         let empty = Launcher.top + Launcher.foot
-        #expect(s.searchHeight == empty + Launcher.row * 8)
+        #expect(s.listHeight == empty + Launcher.row * 8)
         for q in ["a", "ma", "studio", "zzz"] {
             s.send(.typed(q))
-            #expect(s.searchHeight == empty + CGFloat(min(max(s.found.count, 1), 8)) * Launcher.row)
-            let frame = try #require(s.frame(height: s.searchHeight))
+            #expect(s.listHeight == empty + CGFloat(min(max(s.found.count, 1), 8)) * Launcher.row)
+            let frame = try #require(s.frame(height: s.listHeight))
             #expect(frame.minX == 10 && frame.maxY == 20 + Launcher.height)
         }
         b.clear()
-        #expect(s.searchHeight == empty + Launcher.row * 8 && s.searchHeight + Launcher.said <= Launcher.height)
+        #expect(s.listHeight == empty + Launcher.row * 8 && s.listHeight + Launcher.said <= Launcher.height)
         // What there is to say gets a line of its own.
         s.launchProblem = "Couldn't open Mail."
-        #expect(s.searchHeight == empty + Launcher.row * 8 + Launcher.said && s.saying == ("Couldn't open Mail.", true))
+        #expect(s.listHeight == empty + Launcher.row * 8 + Launcher.said && s.saying == ("Couldn't open Mail.", true))
     }
 
     @Test func movingThePointerSelectsAnAppAndAPointerAtRestDoesNot() {
@@ -97,7 +97,7 @@ import Testing
         s.send(.scrolled(30))
         #expect(s.offset == 30 && s.selected == 0)
         s.send(.scrolled(5000))
-        #expect(s.offset == Launcher.row * 3)
+        #expect(s.offset == Launcher.row * 3 && !s.more.below)
         s.send(.scrolled(-5000))
         #expect(s.offset == 0)
     }
@@ -123,7 +123,7 @@ import Testing
         for q in ["safari", "mail", "safari"] { b.open(q) }
         #expect(s.recent == 2 && s.found.count == 11 && b.names.prefix(3) == ["Safari", "Mail", "Calendar"])
         // Seven apps and both lines take the place of eight apps.
-        #expect(s.searchHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
+        #expect(s.listHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
         #expect(b.saved.recent == ["/Applications/Safari.app", "/Applications/Mail.app"])
         // A search is ordered by how well it matches, whatever was opened.
         b.type("ma")
@@ -148,6 +148,45 @@ import Testing
         #expect(s.shown && s.launchProblem == "Couldn't open Mail.")
     }
 
+    @Test func escapeClearsWhatWasTypedBeforeItClosesCue() {
+        b.type("mail")
+        b.press(.escape)
+        #expect(s.shown && s.query.isEmpty && s.found.count == 11)
+        b.press(.escape)
+        #expect(!s.shown)
+    }
+
+    @Test func tabGoesFromOnePartOfTheListToTheNextAndTheNameOfThePartStaysInSight() {
+        // Nothing to go to in a list without parts.
+        b.press(.tab)
+        #expect(s.selected == 0 && s.partInSight.isEmpty)
+        s.prefs.favorites = ["Safari", "Mail"].map { "/Applications/\($0).app" }
+        s.prefs.recent = ["Notes", "Maps"].map { "/Applications/\($0).app" }
+        s.refilter()
+        #expect(s.partInSight == "Favorites" && s.more == (false, true))
+        b.press(.tab)
+        #expect(b.name(s.selected) == "Notes")
+        b.press(.down)
+        b.press(.tab)
+        #expect(b.name(s.selected) == "Calendar")
+        // As far up as it goes: the end of the list is in sight.
+        #expect(!s.more.below && s.more.above)
+        b.press(.tab)
+        #expect(s.selected == 0 && s.offset == 0)
+        b.press(.tab, .shift)
+        #expect(b.name(s.selected) == "Calendar")
+        s.send(.scrolled(Launcher.row * 2 + Launcher.head))
+        #expect(s.partInSight == "Recent")
+        b.type("ma")
+        b.press(.tab)
+        #expect(s.selected == 0 && s.partInSight.isEmpty)
+    }
+
+    @Test func theSelectedAppStaysClearOfTheEdgeThatFades() {
+        for _ in 0..<8 { b.press(.down) }
+        #expect(s.above(9) + Launcher.fade <= s.offset + s.view && s.more.below)
+    }
+
     @Test func escapeTheShortcutAndLosingTheKeyboardAllHideTheLauncher() {
         b.press(.escape)
         #expect(!s.shown)
@@ -165,11 +204,11 @@ import Testing
 
     @Test func theMenuOffersActionsAndQuitOnlyWhileTheAppRuns() {
         b.type("calendar")
-        let before = s.searchHeight
+        let before = s.listHeight
         b.press(.char("k"), .cmd)
         #expect(s.menu && s.actions == [.open, .reveal, .copyPath, .favorite, .alias, .hide])
         // It has a window of its own, so this one stays as it is.
-        #expect(s.searchHeight == before)
+        #expect(s.listHeight == before)
         b.press(.down)
         #expect(s.action == 1 && s.selected == 0)
         b.press(.up)

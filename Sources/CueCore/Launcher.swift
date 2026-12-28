@@ -45,6 +45,18 @@ import CoreGraphics
     /// Where the window is when it is at its highest.
     private var place: CGPoint?
     public internal(set) var page = Page.search
+    /// The pages it was opened from, the last one last.
+    private var trail: [Page] = []
+    /// What was typed to find a setting, or one of your apps.
+    public internal(set) var filter = ""
+    /// The selected setting.
+    var choice = Setting.shortcut
+    /// In your apps: where the selected one is, which of its controls is, how far down the list is scrolled, and the
+    /// ones that were changed there, which stay so that they can be changed back.
+    var own = ""
+    public internal(set) var control = Control.favorite
+    var ownOffset: CGFloat = 0
+    var kept: [String] = []
     private var systemDark = true
     public private(set) var recording = false
     /// The shortcut, one piece per key.
@@ -125,13 +137,13 @@ import CoreGraphics
     private func settle() {
         // The settings say what went wrong, and are the way in while there is no shortcut.
         if !bind() { react(.openSettings) }
-        if shown { accent = target.map { mac.iconColor(apps[$0].path) } ?? 0 }
+        if shown { accent = (page == .yours ? ownApp : target).map { mac.iconColor(apps[$0].path) } ?? 0 }
         changed()
     }
 
     // MARK: Messages
 
-    private func react(_ message: Message) {
+    func react(_ message: Message) {
         switch message {
         case .toggle: if shown { hide() } else { show() }
         case .hide: hide()
@@ -139,15 +151,35 @@ import CoreGraphics
             note = ""
             launchProblem = ""
             if !naming.isEmpty { draft = text; return }
+            if page != .search { sift(for: text); return }
             query = text
             refilter()
-        case .step(let by): step(by)
-        case .scrolled(let to): offset = min(max(to, 0), above(found.count) - view)
+        case .step(let by):
+            switch page {
+            case .settings: if !settings.isEmpty { choice = settings[(chosen + by + settings.count) % settings.count] }
+            case .yours: stepOwn(by)
+            default: step(by)
+            }
+        case .jump(let by): jump(by)
+        case .scrolled(let to):
+            if page == .yours { ownOffset = min(max(to, 0), ownTotal - ownView) } else { offset = min(max(to, 0), total - view) }
+        case .choose(let n): choose(n)
+        case .turn(let by):
+            if page == .yours { control = Control(rawValue: control.rawValue + by) ?? control }
+            else if settings.indices.contains(chosen) { choose(option(settings[chosen]) + by) }
+        case .press(let i): press(i)
+        case .use(let i, let c): use(i, c)
         case .launch(let i): launch(i)
         case .launchSelected: launch(selected)
         case .holding(let on): holding = on
-        case .moveFavorite(let by): moveFavorite(by)
-        case .point(let i, let at): if moved(at) && !menu && found.indices.contains(i) { selected = i }
+        case .moveFavorite(let by): if page == .yours { moveOwn(by) } else { moveFavorite(by) }
+        case .point(let i, let at):
+            guard moved(at) else { return }
+            switch page {
+            case .settings: if !recording && settings.indices.contains(i) { choice = settings[i] }
+            case .yours: if naming.isEmpty && yours.indices.contains(i) { own = apps[yours[i].app].path }
+            default: if !menu && found.indices.contains(i) { selected = i }
+            }
         case .pointAction(let i, let at): if moved(at) && actions.indices.contains(i) { action = i }
         case .actions: if menu { menu = false } else { openMenu() }
         case .actionsFor(let i):
@@ -166,20 +198,24 @@ import CoreGraphics
         case .openSettings:
             if !shown { show() }
             login = mac.login
-            menu = false
-            page = .settings
-        case .back: leavePage()
-        case .openUpdate: leavePage(); page = .update
+            if page == .settings { return }
+            go(.settings)
+            choice = .shortcut
+        case .back: back()
+        case .openUpdate: go(.update)
         case .openNotes:
-            leavePage()
-            page = .notes
+            go(.notes)
             // Asked for once. A version without notes may get them later.
             if reading != .loading && story.isEmpty {
                 reading = .loading
                 mac.getNotes(version)
             }
-        case .openHidden: leavePage(); page = .hidden
-        case .unhide(let i): unhide(i)
+        case .openYours:
+            go(.yours)
+            own = ""
+            control = .favorite
+            ownOffset = 0
+            kept = []
 
         case .checkNow:
             guard work == .idle else { return }
@@ -202,7 +238,7 @@ import CoreGraphics
             prefs.skipped = newest
             save()
             updateProblem = ""
-            leavePage()
+            back()
         case .rest(let time): if time == opened { pulsing = false }
 
         case .theme(let t): prefs.theme = t; save()
@@ -238,7 +274,9 @@ import CoreGraphics
 
     /// Puts Cue away. It comes back to the search, whatever was showing.
     func hide() {
-        leavePage()
+        tidy()
+        page = .search
+        trail = []
         shown = false
         hadFocus = false
         holding = false
@@ -268,10 +306,28 @@ import CoreGraphics
         mac.after(Self.pulses, .rest(opened))
     }
 
-    func leavePage() {
+    /// To another page, from where Esc comes back to this one.
+    func go(_ to: Page) {
+        if page == to { return }
+        tidy()
+        trail.append(page)
+        page = to
+    }
+
+    /// To the page this one was opened from.
+    private func back() {
+        let changed = page == .yours
+        tidy()
+        page = trail.popLast() ?? .search
+        // The list may not be what it was.
+        if changed { refresh() }
+    }
+
+    /// Ends what was going on in a page.
+    private func tidy() {
         recording = false
         stopNaming()
-        page = .search
+        filter = ""
         menu = false
         upToDate = false
         hotkeyProblem = ""
@@ -304,7 +360,7 @@ import CoreGraphics
         guard h.usable else { hotkeyProblem = "Hold ⌘, ⌥ or ⌃ with a key."; return }
         recording = false
         if mac.taken(h) {
-            hotkeyProblem = "macOS already uses that shortcut. Pick another, or turn it off in System Settings › Keyboard › Keyboard Shortcuts."
+            hotkeyProblem = "macOS already uses that shortcut. Pick another, or turn it off in System Settings › Keyboard."
             return
         }
         hotkeyProblem = ""

@@ -34,6 +34,8 @@ import Testing
         key(1, "s"); key(17, "t")
         #expect(s.query == "st" && b.name(0) == "Visual Studio Code")
         key(53)
+        #expect(s.shown && window.search.field.stringValue.isEmpty)
+        key(53)
         #expect(!s.shown && !window.panel.isVisible)
         s.send(.toggle)
         #expect(window.panel.isVisible && window.search.field.stringValue.isEmpty)
@@ -53,12 +55,12 @@ import Testing
     @Test func theWindowIsAsHighAsTheLauncherSays() {
         for q in ["", "ma", "zzz"] {
             s.send(.typed(q))
-            #expect(window.panel.frame == s.frame(height: s.searchHeight) && window.search.field.stringValue == q)
+            #expect(window.panel.frame == s.frame(height: s.listHeight) && window.search.field.stringValue == q)
         }
         s.send(.openSettings)
         // A page is as high as what is on it, and its top stays put.
         let settings = window.panel.frame
-        #expect(settings.height > 250 && settings.height < Launcher.height && settings.maxY == 20 + Launcher.height)
+        #expect(window.panel.frame == s.frame(height: s.listHeight) && settings.maxY == 20 + Launcher.height)
         s.send(.openNotes)
         s.send(.notes("One line."))
         #expect(window.panel.frame.height < settings.height)
@@ -66,7 +68,9 @@ import Testing
         s.send(.notes((0..<60).map { "- Line \($0)" }.joined(separator: "\n")))
         #expect(window.panel.frame.height == Launcher.height)
         s.send(.back)
-        #expect(window.panel.frame == s.frame(height: s.searchHeight))
+        #expect(window.panel.frame == settings)
+        s.send(.back)
+        #expect(window.panel.frame == s.frame(height: s.listHeight))
         s.send(.hide)
     }
 
@@ -122,8 +126,59 @@ import Testing
             func find(_ v: NSView) -> Press? { (v as? Press).flatMap { $0.accessibilityLabel() == name ? $0 : nil } ?? v.subviews.lazy.compactMap(find).first }
             #expect(window.panel.contentView.flatMap(find)?.accessibilityPerformPress() == true)
         }
+        // They are only there on the setting that is selected.
+        key(125)
         for t in Theme.allCases { press(t.rawValue); #expect(s.prefs.theme == t) }
+        key(125)
+        key(125)
         for e in Engine.allCases { press(e.rawValue); #expect(s.engine == e) }
+        s.send(.hide)
+    }
+
+    @Test func aClickInTheSettingsAndTypingInYourAppsDoWhatTheySay() {
+        key(43, ",", .command)
+        // "Your apps" is the fifth, below two lines.
+        let y = Launcher.top + Launcher.head * 2 + Launcher.settingRow * 4.5
+        click(200, y)
+        #expect(s.page == .yours)
+        for (code, letter) in [(45, "n"), (31, "o"), (17, "t")] as [(UInt16, String)] { key(code, letter) }
+        #expect(s.filter == "not" && s.yours.count == 1)
+        key(124)
+        key(36)
+        // The alias goes in a field of its own, on the row.
+        for (code, letter) in [(0, "a"), (11, "b")] as [(UInt16, String)] { key(code, letter) }
+        #expect(s.draft == "ab" && s.filter == "not" && window.search.field.stringValue == "not")
+        key(36)
+        #expect(s.alias("/Applications/Notes.app") == "ab")
+        key(45, "n")
+        #expect(s.filter == "notn")
+        key(53)
+        key(53)
+        #expect(s.page == .settings)
+        s.send(.hide)
+    }
+
+    @Test func theFieldSaysWhatThePageIsForAlsoWhenItWasOpenedByTyping() {
+        /// What is seen while the field has the keyboard, which macOS keeps apart from the field's own.
+        func hint() -> String? {
+            let field = window.search.field
+            guard let editor = field.currentEditor(), editor.responds(to: Selector(("placeholderAttributedString"))) else { return field.placeholderAttributedString?.string }
+            return (editor.value(forKey: "placeholderAttributedString") as? NSAttributedString)?.string
+        }
+        #expect(hint() == "Apps, math or the web")
+        for c in "cue s" { key(0, String(c)) }
+        key(36)
+        #expect(s.page == .settings && hint() == "Search settings")
+        for c in "you" { key(0, String(c)) }
+        key(36)
+        #expect(s.page == .yours && hint() == "Find any app")
+        key(53)
+        #expect(hint() == "Search settings")
+        // Back to what was typed, which is then taken away letter by letter.
+        key(53)
+        #expect(s.page == .search && s.query == "cue s")
+        for _ in 0..<5 { key(51, "\u{7f}") }
+        #expect(s.query.isEmpty && hint() == "Apps, math or the web")
         s.send(.hide)
     }
 
@@ -136,6 +191,9 @@ import Testing
         #expect(says("9.0.0 is ready"))
         s.send(.openUpdate)
         #expect(says("Cue 9.0.0 is ready"))
+        // The way back is on it too.
+        func has(_ v: NSView) -> Bool { v is Back || v.subviews.contains(where: has) }
+        #expect(window.panel.contentView.map(has) == true)
         s.send(.update)
         #expect(says("Updating to 9.0.0…") && !says("Cue 9.0.0 is ready"))
         s.send(.updateFailed(.network))

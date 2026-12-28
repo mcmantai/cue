@@ -1,3 +1,6 @@
+/// What Cue itself can be asked for by typing.
+public enum Place: CaseIterable, Sendable { case settings, notes, yours, quit }
+
 /// One line of the list. Most are apps; the others are only there for what was typed.
 public enum Row: Equatable, Sendable {
     /// An app, by its position in `apps`.
@@ -6,6 +9,8 @@ public enum Row: Equatable, Sendable {
     case update
     /// What a sum comes to.
     case answer(String)
+    /// A page of Cue's own, or the way to quit it.
+    case cue(Place)
     /// Looks up what was typed on the web.
     case web(Engine)
 }
@@ -23,6 +28,10 @@ extension Launcher {
         case .app(let i): apps[i].name
         case .update: "Update Cue to \(newest)"
         case .answer(let text): text
+        case .cue(.settings): "\(name) Settings"
+        case .cue(.notes): "What’s new in \(name)"
+        case .cue(.yours): "Your apps in \(name)"
+        case .cue(.quit): "Quit \(name)"
         case .web(let engine): "Search \(engine.rawValue) for “\(query.trimmed)”"
         }
     }
@@ -33,6 +42,7 @@ extension Launcher {
         case .app: isOpen(i) ? "Switch" : "Open"
         case .update: "Update"
         case .answer: "Copy"
+        case .cue(let place): place == .quit ? "Quit" : "Open"
         case .web: "Search"
         }
     }
@@ -52,9 +62,15 @@ extension Launcher {
         if let answer = Sums.answer(query, decimal: mac.decimal) {
             out.insert(.answer(answer), at: matches.count { exactly(apps[$0]) })
         }
+        out += Place.allCases.map(Row.cue).filter { named(title($0)) }
         // Only when there is nothing else to choose.
         if out.isEmpty && engine != .off { out = [.web(engine)] }
         return out
+    }
+
+    /// Whether enough was typed of one of its words to be about Cue, and not about an app that comes up letter by letter.
+    private func named(_ title: String) -> Bool {
+        query.trimmed.count > 2 && (Apps.starts(title, query) || title.split(separator: " ").contains { Apps.starts(String($0), query) })
     }
 
     private var updateName: String { title(.update) }
@@ -70,7 +86,10 @@ extension Launcher {
             launchProblem = "Couldn't open \(app.name)."
             mac.open(app.path)
             remember(app.path)
-        case .update: page = .update; return
+        case .update: go(.update); return
+        case .cue(let place):
+            react([.settings: .openSettings, .notes: .openNotes, .yours: .openYours, .quit: .quit][place]!)
+            return
         case .answer(let text): mac.copy(text)
         case .web(let engine):
             guard let url = engine.url(query.trimmed) else { return }

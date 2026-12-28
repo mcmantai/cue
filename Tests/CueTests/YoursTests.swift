@@ -62,7 +62,7 @@ import Testing
         b.reopen()
         for q in ["notes", "music", "photos", "preview", "terminal", "maps", "safari"] { b.open(q) }
         #expect(s.favorites == 1 && s.recent == 5 && b.name(1) == "Maps" && b.name(5) == "Music")
-        #expect(s.searchHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
+        #expect(s.listHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
     }
 
     @Test func withThreePartsTheListScrollsToItsEndAndBack() {
@@ -99,26 +99,118 @@ import Testing
         #expect(s.found.count == 11 && b.saved.hidden.isEmpty)
     }
 
-    @Test func hiddenAppsAreListedInTheSettingsAndComeBackFromThere() throws {
-        // One that was deleted isn't listed.
-        s.prefs.hidden = ["/Applications/Gone.app"]
-        for q in ["mail", "notes"] {
-            b.type(q)
-            b.choose(.hide)
-            b.clear()
-        }
+    // MARK: The page with your apps
+
+    /// What is on it, with the parts it is in.
+    var mine: [String] { s.yours.map { ($0.part.isEmpty ? "" : $0.part + ": ") + s.apps[$0.app].name } }
+    func openYours() { b.press(.char(","), .cmd); s.send(.openYours) }
+
+    @Test func yourAppsAreEachThereOnceAndDeletedOnesAreNot() {
+        s.prefs.favorites = ["Safari", "Gone", "Mail"].map { "/Applications/\($0).app" }
+        s.prefs.aliases = [Alias(name: "m", path: "/Applications/Mail.app"), Alias(name: "cal", path: "/Applications/Calendar.app"), Alias(name: "n", path: "/Applications/Notes.app")]
+        s.prefs.hidden = ["/Applications/Notes.app", "/Applications/Gone.app"]
         b.press(.char(","), .cmd)
-        s.send(.openHidden)
-        #expect(s.page == .hidden && s.hiddenApps.count == 2)
-        s.send(.unhide(s.hiddenApps[0]))
-        #expect(s.page == .hidden && !s.hidden("/Applications/Mail.app") && s.hidden("/Applications/Notes.app"))
-        #expect(!b.saved.hidden.contains("/Applications/Mail.app"))
-        s.send(.unhide(s.hiddenApps[0]))
-        #expect(s.hiddenApps.isEmpty)
+        #expect(s.value(.yours) == "4 apps")
+        openYours()
+        #expect(mine == ["Favorites: Safari", "Mail", "With an alias: Calendar", "Hidden: Notes"])
+        b.press(.down)
+        #expect(s.owned == 1 && s.accent == 0x3399ff)
+        b.press(.up)
+        b.press(.up)
+        #expect(s.owned == 3)
+        // Favorites change places, past the one that is gone.
+        b.press(.down)
+        b.press(.down, .opt)
+        b.press(.down, .opt)
+        #expect(s.owned == 1 && b.saved.favorites == ["Mail", "Gone", "Safari"].map { "/Applications/\($0).app" })
+    }
+
+    @Test func returnUsesTheControlThatTheArrowsChose() {
+        s.prefs.favorites = ["/Applications/Mail.app"]
+        s.refilter()
+        openYours()
+        #expect(s.control == .favorite)
+        b.press(.left)
+        #expect(s.control == .favorite)
+        // Taken out, it stays to be put back.
+        b.press(.enter)
+        #expect(mine == ["Just taken out: Mail"] && b.saved.favorites.isEmpty)
+        b.press(.enter)
+        #expect(mine == ["Favorites: Mail"] && b.saved.favorites.count == 1)
+        for _ in 0..<4 { b.press(.right) }
+        #expect(s.control == .hide)
+        b.press(.enter)
+        #expect(mine == ["Hidden: Mail"] && b.saved.favorites.isEmpty && b.saved.hidden.count == 1)
+        // A favorite isn't hidden.
+        s.send(.use(0, .favorite))
+        #expect(mine == ["Favorites: Mail"] && b.saved.hidden.isEmpty && s.control == .favorite)
+        s.send(.use(9, .hide))
+        #expect(b.saved.hidden.isEmpty)
         b.press(.escape)
-        #expect(s.page == .settings && s.shown)
         b.press(.escape)
-        #expect(s.page == .search && s.found.count == 11 && s.note.isEmpty)
+        #expect(s.page == .search && s.favorites == 1 && b.name(0) == "Mail")
+    }
+
+    @Test func anyAppIsFoundAmongYourAppsByTyping() {
+        s.prefs.hidden = ["/Applications/Maps.app"]
+        s.prefs.aliases = [Alias(name: "ma", path: "/Applications/Terminal.app")]
+        openYours()
+        s.send(.typed("ma"))
+        #expect(mine == ["Terminal", "Mail", "Maps"] && s.owned == 0)
+        b.press(.down)
+        b.press(.enter)
+        #expect(b.saved.favorites == ["/Applications/Mail.app"] && mine == ["Terminal", "Mail", "Maps"] && s.owned == 1)
+        s.send(.typed("zzz"))
+        b.press(.down)
+        b.press(.enter)
+        #expect(mine.isEmpty && s.listHeight == Launcher.top + Launcher.row + Launcher.foot)
+        // What was typed goes first.
+        b.press(.escape)
+        #expect(s.page == .yours && s.filter.isEmpty)
+        b.press(.escape)
+        #expect(s.page == .settings)
+    }
+
+    @Test func anAliasIsTypedOnTheRowOfItsApp() {
+        s.prefs.aliases = [Alias(name: "x", path: "/Applications/Mail.app")]
+        openYours()
+        s.send(.typed("notes"))
+        b.press(.right)
+        b.press(.enter)
+        #expect(s.naming == "/Applications/Notes.app" && mine == ["Notes"])
+        // The pointer leaves it alone.
+        s.send(.point(0, .zero))
+        s.send(.point(0, CGPoint(x: 1, y: 1)))
+        b.type("X")
+        b.press(.enter)
+        #expect(!s.naming.isEmpty && s.saying == ("“X” already opens Mail.", true))
+        b.backspace()
+        b.type("nn")
+        b.press(.enter)
+        #expect(s.naming.isEmpty && s.saying.text.isEmpty && s.filter == "notes" && s.alias("/Applications/Notes.app") == "nn")
+        b.press(.enter)
+        b.type("q")
+        b.press(.escape)
+        #expect(s.page == .yours && s.naming.isEmpty && s.alias("/Applications/Notes.app") == "nn")
+        b.press(.escape)
+        #expect(mine == ["With an alias: Mail", "Notes"] && s.owned == 1)
+        // Going away in the middle of it changes nothing.
+        b.press(.enter)
+        b.type("q")
+        b.reopen()
+        #expect(s.page == .search && s.naming.isEmpty && s.alias("/Applications/Notes.app") == "nn")
+    }
+
+    @Test func aLongListOfYourAppsScrollsWithTheSelection() {
+        s.prefs.favorites = s.apps.map(\.path)
+        openYours()
+        #expect(s.listHeight == Launcher.top + Launcher.row * 8 + Launcher.foot && s.more == (false, true))
+        b.press(.up)
+        #expect(s.owned == 10 && s.more == (true, false))
+        b.press(.down)
+        #expect(s.owned == 0 && s.more == (false, true))
+        s.send(.scrolled(9999))
+        #expect(!s.more.below)
     }
 
     @Test func anAliasPutsItsAppFirstAlsoWhenTheAppIsHidden() {

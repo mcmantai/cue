@@ -49,11 +49,11 @@ final class UpdatePage: PageView {
     private let notes = slot()
     private let how = Paragraph(12), no: Button, yes: Button
 
-    init(_ s: Launcher) {
+    override init(_ s: Launcher) {
         no = Button("Not now", height: 34, pad: 16, radius: 10) { s.send(.notNow) }
         yes = Button("Update", height: 34, pad: 16, radius: 10, weight: .semibold) { s.send(.update) }
-        super.init(s, back: .back)
-        let about = row([mark, column([new, old], gap: 3).filling()], gap: 18, left: 28, right: 28, height: 90)
+        super.init(s)
+        let about = row([back, mark, column([new, old], gap: 3).filling()], gap: 14, left: 14, right: 28, height: 90)
         about.edgeInsets.top = 20
         lay([about, notes, row([how, no, yes], gap: 10, left: 28, right: 18, height: 58)], headed: false)
     }
@@ -61,6 +61,7 @@ final class UpdatePage: PageView {
 
     override func draw(_ l: Look) {
         let s = launcher, busy = s.work == .installing
+        back.draw(l)
         mark.draw(l, still: s.calm)
         new.say(busy ? "Updating to \(s.newest)…" : "Cue \(s.newest) is ready", l.text)
         old.say("You have \(s.version)", l.soft)
@@ -85,8 +86,8 @@ final class NotesPage: PageView {
     private struct Shown: Equatable { var story: [Release.Part], reading: Reading, dark: Bool, opaque: Bool }
     private let body = slot()
 
-    init(_ s: Launcher) {
-        super.init(s, back: .openSettings)
+    override init(_ s: Launcher) {
+        super.init(s)
         lay([body])
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -104,39 +105,5 @@ final class NotesPage: PageView {
             case .not, .loading: return aside("Getting the release notes…", l)
             }
         }
-    }
-}
-
-/// The apps that are left out of the list, where they can be brought back.
-final class HiddenPage: PageView {
-    private struct Shown: Equatable { var apps: [App], dark: Bool, opaque: Bool }
-    private let body = slot()
-    private let unsaved = label(12), foot: NSStackView
-
-    init(_ s: Launcher) {
-        foot = row([unsaved.filling()], left: 24, right: 24, height: 36)
-        super.init(s, back: .openSettings)
-        lay([body, foot])
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func draw(_ l: Look) {
-        let s = launcher, all = s.hiddenApps
-        draw(l, "Hidden apps")
-        body.draw(Shown(apps: all.map { s.apps[$0] }, dark: s.dark, opaque: s.opaque)) {
-            if all.isEmpty { return aside("No apps are hidden.", l) }
-            return scrolling(column(all.map { i in
-                let icon = NSImageView(image: CueApp.icon(of: s.apps[i].path)).fixed(width: 28, height: 28)
-                let name = label(16, .medium), unhide = Button("Unhide") { s.send(.unhide(i)) }
-                icon.imageScaling = .scaleProportionallyUpOrDown
-                name.say(s.apps[i].name, l.text)
-                unhide.draw(l, filled: true)
-                unhide.setAccessibilityLabel("Unhide \(s.apps[i].name)")
-                return row([icon, name.filling(), unhide], gap: 10, left: 20, right: 24, height: Launcher.row)
-            }), .init(top: 0, left: 0, bottom: 14, right: 0))
-        }
-        let saved = s.saveProblem.isEmpty
-        foot.isHidden = saved
-        unsaved.say(s.saveProblem, l.bad)
     }
 }
