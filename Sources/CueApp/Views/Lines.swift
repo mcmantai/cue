@@ -29,6 +29,11 @@ class Lines: NSScrollView {
         launcher.send(.point(i, NSEvent.mouseLocation))
     }
 
+    /// Has each icon be as large as it is where the highlight is. `y` is how far down the window the list starts.
+    func grow(_ g: Glide, from y: CGFloat) {
+        for line in lines where !line.isHidden { line.grown = g.grown(Double(y + line.frame.maxY - Launcher.row / 2 - contentView.bounds.minY)) }
+    }
+
     /// Puts rows this high below each other, and has each drawn.
     fileprivate func lay(_ heights: [CGFloat], offset: CGFloat = 0, _ make: () -> Line, _ draw: (Line, Int) -> Void) {
         drawing = true
@@ -59,7 +64,9 @@ class Lines: NSScrollView {
 fileprivate class Line: NSView {
     let launcher: Launcher
     var index = 0
-    private let part = label(12), back = Box(radius: 12)
+    /// How much of the way its icon has grown.
+    var grown = 0.0
+    private let part = label(12)
     let name = label(16)
     var top: CGFloat { part.isHidden ? 0 : Launcher.head }
     var mid: CGFloat { (top + bounds.height) / 2 }
@@ -67,7 +74,7 @@ fileprivate class Line: NSView {
     init(_ launcher: Launcher) {
         self.launcher = launcher
         super.init(frame: .zero)
-        for v in [part, back, name] { addSubview(v) }
+        for v in [part, name] { addSubview(v) }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
     }
@@ -95,7 +102,6 @@ fileprivate class Line: NSView {
     func draw(_ l: Look, _ title: String, part text: String, on: Bool) {
         part.isHidden = text.isEmpty
         part.say(text, l.soft)
-        back.fill = on ? l.selected : nil
         name.font = .systemFont(ofSize: 16, weight: on ? .semibold : .medium)
         name.say(title, l.text)
         setAccessibilitySelected(on)
@@ -105,7 +111,6 @@ fileprivate class Line: NSView {
     override func layout() {
         super.layout()
         part.frame = CGRect(x: 10, y: (top - part.fittingSize.height) / 2, width: bounds.width - 20, height: part.fittingSize.height)
-        back.frame = CGRect(x: 0, y: top, width: bounds.width, height: bounds.height - top)
     }
 
     func put(_ v: NSView, _ x: CGFloat, _ size: CGSize) {
@@ -321,8 +326,7 @@ final class OwnLines: Lines {
 
         override func layout() {
             super.layout()
-            let size: CGFloat = on ? 33 : 28
-            put(icon, 9 + (34 - size) / 2, CGSize(width: size, height: size))
+            placeIcon()
             let right: CGFloat
             if on {
                 // The field takes the place of the button, with room to type.
@@ -332,6 +336,12 @@ final class OwnLines: Lines {
                 if typing { field.frame = CGRect(x: 9, y: (28 - high) / 2, width: 112, height: high) }
             } else { right = fromRight([alias, star, aside], edge: 14, gap: 9) }
             put(name, 50, CGSize(width: min(name.fittingSize.width, right - 50), height: name.fittingSize.height))
+        }
+
+        override var grown: Double { didSet { if grown != oldValue { placeIcon() } } }
+        private func placeIcon() {
+            let size = CGFloat(28 + 5 * grown)
+            icon.frame = CGRect(x: 9 + (34 - size) / 2, y: mid - size / 2, width: size, height: size)
         }
 
         private func fromRight(_ views: [NSView], edge: CGFloat, gap: CGFloat, wide: CGFloat?) -> CGFloat {

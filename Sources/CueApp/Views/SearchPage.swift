@@ -72,15 +72,46 @@ final class SearchPage: Box, NSTextFieldDelegate {
         more.frame = bounds
     }
 
-    /// Where the selected row is, from the top left of the window. The colour comes from there.
-    var spot: CGPoint {
-        let s = launcher
-        let y = switch s.page {
-        case .settings: Launcher.top + s.settings.prefix(s.chosen + 1).reduce(0) { $0 + Launcher.settingRow + (s.part($1).isEmpty ? 0 : Launcher.head) } - Launcher.settingRow / 2
-        case .yours: Launcher.top + s.ownAbove(s.owned + 1) - s.ownScroll - Launcher.row / 2
-        default: s.listTop + s.above(s.selected + 1) - s.offset - Launcher.row / 2
+    /// The list on this page, or nil when nothing is in it.
+    private var list: NSScrollView? { [results, settingLines, own].first { !$0.isHidden } }
+    /// Where that is.
+    var area: CGRect? { list?.frame }
+
+    /// The middle of the selected row, from the top of the window, and how high the row is. The colour comes from there.
+    var spot: (y: CGFloat, high: CGFloat) {
+        let s = launcher, high: CGFloat, end: CGFloat
+        switch s.page {
+        case .settings:
+            high = Launcher.settingRow
+            end = s.settings.prefix(s.chosen + 1).reduce(0) { $0 + Launcher.settingRow + (s.part($1).isEmpty ? 0 : Launcher.head) }
+        case .yours:
+            high = Launcher.row
+            end = s.ownAbove(s.owned + 1)
+        default:
+            high = s.found.indices.contains(s.selected) ? s.rowHeight(s.selected) - (s.lined(s.selected) ? Launcher.head : 0) : Launcher.row
+            end = s.above(s.selected + 1)
         }
-        return CGPoint(x: 110, y: y)
+        // How far it really is scrolled, which is more than the launcher knows while it bounces.
+        return ((area?.minY ?? Launcher.top) + end - high / 2 - (list?.contentView.bounds.minY ?? 0), high)
+    }
+
+    /// What is in the list, and which of it is selected.
+    struct Shown: Equatable { var page: Page, rows: [Row] = [], settings: [Setting] = [], own: [Int] = [], naming = "" }
+    var shown: (list: Shown, at: Int) {
+        let s = launcher
+        return switch s.page {
+        case .settings: (Shown(page: s.page, settings: s.settings), s.chosen)
+        case .yours: (Shown(page: s.page, own: s.yours.map(\.app)), s.owned)
+        default: (Shown(page: s.page, rows: s.found, naming: s.naming), s.selected)
+        }
+    }
+
+    /// What moves on the page itself.
+    func move(_ g: Glide, _ l: Look) {
+        mark.tint(l.mark)
+        guard let area else { return }
+        if !results.isHidden { results.grow(g, from: area.minY) }
+        if !own.isHidden { own.grow(g, from: area.minY) }
     }
 
     /// Where typing goes now, unless nothing is typed.

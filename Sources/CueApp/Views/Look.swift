@@ -48,17 +48,13 @@ struct Look {
 
     /// What the search field says while it is empty: lighter than what is typed.
     var hint: NSColor { text.withAlphaComponent(0.6) }
-    /// The selected app's colour, spread over the glass from where the app is. None when it has none.
-    var wash: NSColor?
-
     /// With an app's colour in it, or as it is when the app has none. Names stay black or white.
-    func accented(_ color: UInt32, dark: Bool) -> Look {
-        if color == 0 { return self }
-        let c = rgb(color)
+    func accented(_ color: UInt32, dark: Bool) -> Look { color == 0 ? self : tinted(Shade.glowing(color, dark: dark).color, dark: dark) }
+
+    func tinted(_ c: NSColor, dark: Bool) -> Look {
         var l = self
         l.selected = dark ? rgb(0x2a2a2e).blended(withFraction: 0.42, of: c)! : rgb(0xffffff).blended(withFraction: 0.40, of: c)!
         l.mark = dark ? c : c.blended(withFraction: 0.18, of: rgb(0x000000))!
-        l.wash = c
         l.key = c
         l.onKey = rgb(0x000000)
         return l

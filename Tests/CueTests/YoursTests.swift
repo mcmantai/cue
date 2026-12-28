@@ -62,7 +62,8 @@ import Testing
         b.reopen()
         for q in ["notes", "music", "photos", "preview", "terminal", "maps", "safari"] { b.open(q) }
         #expect(s.favorites == 1 && s.recent == 5 && b.name(1) == "Maps" && b.name(5) == "Music")
-        #expect(s.listHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
+        // The line above "All apps" is in sight too, and a part of the first app below it.
+        #expect(s.listHeight <= Launcher.height - Launcher.said && s.view == s.above(s.found.indices.last { s.above($0 + 1) <= s.view }! + 2) - Launcher.row + Launcher.peek)
     }
 
     @Test func withThreePartsTheListScrollsToItsEndAndBack() {
@@ -71,7 +72,7 @@ import Testing
         s.refilter()
         #expect(s.favorites == 1 && s.recent == 1)
         b.press(.up)
-        #expect(s.selected == 10 && s.offset == Launcher.row * 11 + Launcher.head * 3 - Launcher.row * 8)
+        #expect(s.selected == 10 && s.offset == s.above(11) + Launcher.foot - s.view && !s.more.below)
         b.press(.down)
         #expect(s.offset == 0)
         // The rows, one after another, are where the list says they are.
@@ -204,7 +205,7 @@ import Testing
     @Test func aLongListOfYourAppsScrollsWithTheSelection() {
         s.prefs.favorites = s.apps.map(\.path)
         openYours()
-        #expect(s.listHeight == Launcher.top + Launcher.row * 8 + Launcher.foot && s.more == (false, true))
+        #expect(s.listHeight <= Launcher.height - Launcher.said && s.listHeight > Launcher.top + Launcher.row * 7 && s.more == (false, true))
         b.press(.up)
         #expect(s.owned == 10 && s.more == (true, false))
         b.press(.down)

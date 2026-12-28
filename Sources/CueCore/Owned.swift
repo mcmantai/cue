@@ -40,7 +40,7 @@ extension Launcher {
     /// How far down the list app `i` starts, its line included.
     public func ownAbove(_ i: Int) -> CGFloat { yours.prefix(i).reduce(0) { $0 + Self.row + ($1.part.isEmpty ? 0 : Self.head) } }
     var ownTotal: CGFloat { ownAbove(yours.count) + Self.foot }
-    var ownView: CGFloat { min(ownTotal, CGFloat(Self.rows) * Self.row + Self.foot) }
+    var ownView: CGFloat { Self.seen(yours.lazy.map { Self.row + ($0.part.isEmpty ? 0 : Self.head) }, ownTotal, room: Self.room) }
     /// How far down the list is scrolled. It may have become shorter since.
     public var ownScroll: CGFloat { min(ownOffset, ownTotal - ownView) }
 

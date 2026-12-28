@@ -44,7 +44,9 @@ import Testing
 
     @Test func theWindowIsAsHighAsTheAppsInSightAndItsTopStaysPut() throws {
         let empty = Launcher.top + Launcher.foot
-        #expect(s.listHeight == empty + Launcher.row * 8)
+        // A longer list shows that it goes on: the ninth app is partly in sight.
+        let most = Launcher.top + Launcher.row * 8 + Launcher.peek
+        #expect(s.listHeight == most && s.more.below)
         for q in ["a", "ma", "studio", "zzz"] {
             s.send(.typed(q))
             #expect(s.listHeight == empty + CGFloat(min(max(s.found.count, 1), 8)) * Launcher.row)
@@ -52,10 +54,10 @@ import Testing
             #expect(frame.minX == 10 && frame.maxY == 20 + Launcher.height)
         }
         b.clear()
-        #expect(s.listHeight == empty + Launcher.row * 8 && s.listHeight + Launcher.said <= Launcher.height)
+        #expect(s.listHeight == most && s.listHeight + Launcher.said <= Launcher.height)
         // What there is to say gets a line of its own.
         s.launchProblem = "Couldn't open Mail."
-        #expect(s.listHeight == empty + Launcher.row * 8 + Launcher.said && s.saying == ("Couldn't open Mail.", true))
+        #expect(s.listHeight == most + Launcher.said && s.saying == ("Couldn't open Mail.", true))
     }
 
     @Test func movingThePointerSelectsAnAppAndAPointerAtRestDoesNot() {
@@ -97,7 +99,7 @@ import Testing
         s.send(.scrolled(30))
         #expect(s.offset == 30 && s.selected == 0)
         s.send(.scrolled(5000))
-        #expect(s.offset == Launcher.row * 3 && !s.more.below)
+        #expect(s.offset == Launcher.row * 3 + Launcher.foot - Launcher.peek && !s.more.below)
         s.send(.scrolled(-5000))
         #expect(s.offset == 0)
     }
@@ -107,7 +109,7 @@ import Testing
         #expect(s.selected == 1 && s.offset == 0)
         b.press(.up)
         b.press(.up)
-        #expect(s.selected == 10 && s.offset == Launcher.row * 3)
+        #expect(s.selected == 10 && s.offset == Launcher.row * 3 + Launcher.foot - Launcher.peek)
         b.press(.down)
         #expect(s.selected == 0 && s.offset == 0)
         // A longer jump stops at the end.
@@ -122,8 +124,8 @@ import Testing
     @Test func theAppsOpenedLastComeFirstAlsoAfterARestart() {
         for q in ["safari", "mail", "safari"] { b.open(q) }
         #expect(s.recent == 2 && s.found.count == 11 && b.names.prefix(3) == ["Safari", "Mail", "Calendar"])
-        // Seven apps and both lines take the place of eight apps.
-        #expect(s.listHeight == Launcher.top + Launcher.row * 8 + Launcher.foot)
+        // Both lines and seven apps, and a part of the eighth.
+        #expect(s.listHeight == Launcher.top + Launcher.head * 2 + Launcher.row * 7 + Launcher.peek)
         #expect(b.saved.recent == ["/Applications/Safari.app", "/Applications/Mail.app"])
         // A search is ordered by how well it matches, whatever was opened.
         b.type("ma")
