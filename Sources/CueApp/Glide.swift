@@ -81,10 +81,6 @@ struct Glide {
             if change == .list { band.jump(to.y) } else { band.aim(to.y) }
         }
         if change == .list { high.jump(to.high) } else { high.aim(to.high) }
-        if change == .page {
-            page.jump(0)
-            page.aim(1)
-        }
         if change == .list { tall.jump(to.tall) } else { tall.aim(to.tall) }
         x.aim(to.x)
         // What wasn't seen has nowhere to come from.
@@ -96,6 +92,12 @@ struct Glide {
                 if glow.x < 0.01 { near[i].jump(lab[i]); far[i].jump(lab[i]) } else { near[i].aim(lab[i]); far[i].aim(lab[i]) }
             }
         }
+    }
+
+    /// Has the page go, so that another can come.
+    mutating func leave() {
+        page.jump(0)
+        page.aim(1)
     }
 
     /// Has everything be where it should.
@@ -135,6 +137,8 @@ struct Glide {
 
     /// The page before is gone before the next can be read, so that two texts never lie over each other.
     var leaving: Double { max(0, 1 - page.x * 2.6) }
+    /// Whether the page before can no longer be seen.
+    var gone: Bool { leaving <= 0 }
     var coming: Double { min(1, max(0, (page.x - 0.38) / 0.62)) }
     /// How much an icon has grown whose row has its middle here.
     func grown(_ y: Double) -> Double { seen.x * max(0, 1 - abs(y - band.x) / 44) }

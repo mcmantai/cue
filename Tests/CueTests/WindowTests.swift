@@ -117,8 +117,12 @@ import Testing
         moving()
         let list = window.panel.frame
         key(43, ",", .command)
-        #expect(window.panel.frame == list && s.page == .settings)
-        window.advance(0.05)
+        // The list goes first, as it was, and only then are the settings there.
+        #expect(window.panel.frame == list && s.page == .settings && window.search.shown.list.page == .settings)
+        window.advance(0.03)
+        #expect(window.panel.frame == list && !window.search.results.isHidden && window.search.alphaValue < 0.9)
+        window.advance(0.06)
+        #expect(window.search.results.isHidden)
         let between = window.panel.frame.height
         #expect(between > list.height && between < s.listHeight && window.panel.frame.maxY == list.maxY)
         // On its way what is typed is for the new page.
@@ -129,6 +133,25 @@ import Testing
         #expect(s.page == .search)
         window.advance(1)
         #expect(window.panel.frame == list && window.search.alphaValue == 1 && window.search.frame.origin == .zero && window.glide.still)
+        s.send(.hide)
+    }
+
+    @Test func aKeyWhileAPageGoesIsForTheNextOne() {
+        moving()
+        key(1, "s")
+        window.advance(1)
+        key(43, ",", .command)
+        window.advance(0.02)
+        #expect(!window.search.results.isHidden)
+        key(17, "t")
+        #expect(s.filter == "t" && window.search.results.isHidden && window.search.alphaValue == 1)
+        // Hidden halfway, it opens as it should.
+        key(53)
+        key(53)
+        window.advance(0.02)
+        s.send(.hide)
+        s.send(.toggle)
+        #expect(s.page == .search && !window.search.results.isHidden && window.search.alphaValue == 1 && window.search.frame.origin == .zero)
         s.send(.hide)
     }
 

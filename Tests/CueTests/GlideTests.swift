@@ -73,9 +73,12 @@ import Testing
 
     @Test func onePageIsGoneBeforeTheNextCanBeRead() {
         var g = opened()
+        g.leave()
+        #expect(g.leaving == 1 && g.coming == 0 && !g.still)
+        let gone = time(&g, \.gone)
         g.go(rest(109, tall: 478), .page, still: false)
-        #expect(g.leaving == 1 && g.coming == 0 && g.tall.x == 454)
-        let readable = time(&g) { #expect(min($0.leaving, $0.coming) < 0.05); return $0.coming > 0.9 }
+        #expect(gone < 0.07 && g.coming < 0.05 && g.tall.x == 454)
+        let readable = gone + time(&g) { #expect(min($0.leaving, $0.coming) < 0.05); return $0.coming > 0.9 }
         #expect(readable < 0.2)
         _ = time(&g, \.still)
         #expect(g.leaving == 0 && g.coming == 1 && g.tall.x == 478)
