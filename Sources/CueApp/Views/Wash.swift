@@ -65,19 +65,3 @@ final class Band: Box {
         bar.frame = CGRect(x: 0, y: y, width: bounds.width, height: high)
     }
 }
-
-/// A picture of the page before, while it goes.
-final class Leaving: NSImageView {
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    func take(_ page: NSView) {
-        guard let rep = page.bitmapImageRepForCachingDisplay(in: page.bounds) else { image = nil; return }
-        page.cacheDisplay(in: page.bounds, to: rep)
-        let picture = NSImage(size: page.bounds.size)
-        picture.addRepresentation(rep)
-        image = picture
-        imageScaling = .scaleNone
-        setFrameSize(page.bounds.size)
-        setAccessibilityElement(false)
-    }
-}

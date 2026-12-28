@@ -15,7 +15,7 @@ final class Window: NSObject, NSWindowDelegate {
     private let launcher: Launcher
     let panel: NSPanel = Panel(contentRect: CGRect(x: 0, y: 0, width: Launcher.width, height: Launcher.height),
                               styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
-    private let tint = Box(radius: 20), wash = Wash(), band = Band(), leaving = Leaving()
+    private let tint = Box(radius: 20), wash = Wash(), band = Band()
     /// What moves, and what has it move.
     private(set) var glide = Glide()
     private var link: CADisplayLink?, last: CFTimeInterval?
@@ -46,10 +46,17 @@ final class Window: NSObject, NSWindowDelegate {
         glass.autoresizingMask = [.width, .height]
         wash.frame = tint.bounds
         wash.autoresizingMask = [.width, .height]
-        for v in [wash, band, leaving] { tint.addSubview(v) }
+        for v in [wash, band] { tint.addSubview(v) }
         panel.contentView = shape
         glass.frame = shape.bounds
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [unowned self] event in take(event) ? nil : event }
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .scrollWheel, .mouseMoved]) { [unowned self] event in
+            guard event.window === panel, going else { return event }
+            // Pointing means nothing on a page that goes, but anything else is meant for the next one.
+            if event.type == .mouseMoved { return nil }
+            land()
+            return event
+        }
         NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [unowned self] event in hold(event); return event }
     }
 
@@ -95,6 +102,7 @@ final class Window: NSObject, NSWindowDelegate {
             if panel.isVisible {
                 drawPage()
                 panel.orderOut(nil)
+                going = false
                 glide.arrive()
                 move()
                 before = nil
@@ -103,11 +111,16 @@ final class Window: NSObject, NSWindowDelegate {
             return
         }
         let opening = !panel.isVisible, turning = !opening && before?.list.page != s.page
-        // Whatever moves on it, the page before goes as it is now.
-        if turning && !s.still, let page {
-            leaving.take(page)
-            from = glide.leaving > 0.01 ? 0 : glide.coming
+        // The page before goes as it is, and the next is only drawn once that is out of sight.
+        if going && !glide.gone { return }
+        if turning && !going && !s.still {
+            from = glide.coming
+            glide.leave()
+            going = true
+            run()
+            return
         }
+        going = false
         panel.appearance = NSAppearance(named: s.dark ? .darkAqua : .aqua)
         // A page is as high as what is on it, which is only known once it is drawn.
         if s.listed { fit(s.listHeight) }
@@ -150,8 +163,8 @@ final class Window: NSObject, NSWindowDelegate {
 
     /// What was in the list and selected when it was last drawn.
     private var before: (list: SearchPage.Shown, at: Int)?
-    /// How much of the page that is going was in sight.
-    private var from = 1.0
+    /// Whether the page before is still there, and how much of it was in sight when it began to go.
+    private var going = false, from = 1.0
 
     /// Tells what moves where to go.
     private func aim(_ change: Glide.Change?) {
@@ -181,12 +194,9 @@ final class Window: NSObject, NSWindowDelegate {
         var tail = plain
         tail.mark = plain.mark.blended(withFraction: glow, of: look.mark) ?? look.mark
         if s.listed { search.move(glide, tail) }
-        let coming = CGFloat(glide.coming), going = CGFloat(glide.leaving * from)
-        page?.alphaValue = coming
-        page?.setFrameOrigin(CGPoint(x: 8 * (1 - coming), y: 0))
-        leaving.isHidden = going <= 0 || coming == 1
-        leaving.alphaValue = going
-        leaving.setFrameOrigin(CGPoint(x: -8 * (1 - CGFloat(glide.leaving)), y: 0))
+        let coming = CGFloat(glide.coming), left = CGFloat(glide.leaving)
+        page?.alphaValue = going ? left * CGFloat(from) : coming
+        page?.setFrameOrigin(CGPoint(x: going ? -8 * (1 - left) : 8 * (1 - coming), y: 0))
     }
 
     private func run() {
@@ -207,10 +217,23 @@ final class Window: NSObject, NSWindowDelegate {
 
     /// Has everything move on by this many seconds.
     func advance(_ time: Double) {
-        glide.step(time)
+        var left = time
+        while going && left > 0 {
+            let part = min(0.004, left)
+            glide.step(part)
+            left -= part
+            if glide.gone { draw() }
+        }
+        glide.step(left)
         move()
         shade()
-        if glide.still { leaving.image = nil }
+    }
+
+    /// Has the next page be there at once, for a key or a click that is meant for it.
+    private func land() {
+        guard going else { return }
+        glide.arrive()
+        draw()
     }
 
     private func drawPage() {
@@ -275,6 +298,7 @@ final class Window: NSObject, NSWindowDelegate {
     /// Before anything else sees a key, so that ⌘ shortcuts can be recorded too.
     func take(_ event: NSEvent) -> Bool {
         guard event.window === panel else { return false }
+        land()
         let mods = Mods(event.modifierFlags)
         if launcher.recording {
             if event.isARepeat { return true }
