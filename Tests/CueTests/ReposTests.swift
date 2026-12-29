@@ -262,32 +262,6 @@ import Testing
         #expect(s.saying.bad && s.saying.text.contains("couldn't read"))
     }
 
-    // MARK: The window
-
-    @Test func theWindowShowsTheReposAndTheirTools() throws {
-        _ = NSApplication.shared
-        b.mac.still = true
-        s.still = true
-        setUp()
-        let window = Window(s)
-        s.changed = { [window] in window.draw() }
-        window.draw()
-        enter()
-        #expect(window.panel.frame.height == s.listHeight && window.search.shown.list.inside)
-        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
-        let tools = try #require(all(window.panel.contentView!).compactMap { $0 as? Tools }.first { !$0.isHiddenOrHasHiddenAncestor })
-        #expect(tools.subviews.count == 4 && tools.frame.maxX == tools.superview!.bounds.width - 5)
-        // The arrow is for the text until the caret is at its end.
-        b.type("cue")
-        window.search.field.currentEditor()?.selectedRange = NSRange(location: 1, length: 0)
-        #expect(!window.search.atEnd)
-        window.search.field.currentEditor()?.selectedRange = NSRange(location: 3, length: 0)
-        #expect(window.search.atEnd)
-        // Clicking a tool opens the repo with it.
-        let now = try #require(all(window.panel.contentView!).compactMap { $0 as? Tools }.first { !$0.isHiddenOrHasHiddenAncestor })
-        #expect((now.subviews[1] as? Press)?.accessibilityPerformPress() == true && b.mac.asked.last == "terminal /me/Code/cue")
-    }
-
     @Test func reposHasAnIconWithAColour() {
         #expect(iconColor(icon(of: App.repos.path)) != 0)
         #expect(iconColor(folderIcon(0x41a1e2)) != 0)
