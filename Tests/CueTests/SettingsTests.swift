@@ -63,6 +63,8 @@ import Testing
         b.press(.escape)
         #expect(s.page == .settings && now() == .yours)
         b.press(.down)
+        #expect(now() == .repos && s.value(.repos) == "Off")
+        b.press(.down)
         b.press(.left)
         #expect(now() == .updates && !s.prefs.updates && s.value(.updates) == "Off")
         b.press(.enter)
@@ -76,7 +78,7 @@ import Testing
         b.press(.down)
         b.press(.up)
         #expect(now() == .quit)
-        #expect(s.listHeight <= Launcher.height - Launcher.said)
+        #expect(s.listHeight <= Launcher.height + Launcher.foot)
     }
 
     @Test func settingsAreFoundByWhatTheyCanBe() {
@@ -88,7 +90,7 @@ import Testing
         for k in [Key.enter, .down, .right] { b.press(k) }
         #expect(s.page == .settings && s.query.isEmpty)
         b.press(.escape)
-        #expect(s.page == .settings && s.settings.count == 8)
+        #expect(s.page == .settings && s.settings.count == 9)
     }
 
     @Test func opensAtLoginOnlyOnceMacOSWasTold() {

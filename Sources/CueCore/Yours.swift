@@ -63,13 +63,13 @@ extension Launcher {
     func turnHidden(_ app: App) {
         let on = hidden(app.path)
         setHidden(app.path, !on)
-        settle(on ? "\(app.name) is back in the list" : "\(app.name) is hidden. You can bring it back in Settings.")
+        settle(on ? "\(app.name) is back in the list" : "\(app.name) is hidden. \(inside ? "Its full name still finds it." : "You can bring it back in Settings.")")
         refilter()
         if on { select(app.path) }
     }
 
     /// What the alias being typed is for.
-    public var aboutAlias: String { target.map { "Alias for \(apps[$0].name)" } ?? "Alias" }
+    public var aboutAlias: String { target.map { "Alias for \($0.name)" } ?? "Alias" }
 
     /// Turns the search field into the place to type the app's alias. Among your apps, that is beside its name.
     func startNaming(_ path: String) {
@@ -97,15 +97,18 @@ extension Launcher {
     func saveAlias() {
         let path = naming, name = draft.trimmed
         let had = !alias(path).isEmpty
+        let all = inside ? repos.map(\.app) : apps
+        func find(_ path: String) -> Int? { all.firstIndex { $0.path == path } }
         if name.unicodeScalars.count > Self.longest { launchProblem = "An alias can have up to \(Self.longest) characters."; return }
         var aliases = prefs.aliases.filter { $0.path != path }
         if !name.isEmpty {
             if let i = aliases.first(where: { Apps.same($0.name, name) && find($0.path) != nil }).flatMap({ find($0.path) }) {
-                launchProblem = "“\(name)” already opens \(apps[i].name)."
+                launchProblem = "“\(name)” already opens \(all[i].name)."
                 return
             }
-            // One whose app is gone is free.
-            aliases.removeAll { Apps.same($0.name, name) }
+            // One whose app is gone is free. Repos have aliases of their own, which may be the same as an app's.
+            let others = inside ? apps : repos.map(\.app)
+            aliases.removeAll { a in Apps.same(a.name, name) && !others.contains { $0.path == a.path } }
             aliases.append(Alias(name: name, path: path))
         }
         prefs.aliases = aliases
@@ -116,7 +119,7 @@ extension Launcher {
         }
         query = ""
         stopNaming()
-        let app = find(path).map { apps[$0].name } ?? "it"
+        let app = find(path).map { all[$0].name } ?? "it"
         if !name.isEmpty { settle("“\(name)” now opens \(app)") } else if had { settle("Alias removed") }
     }
 }

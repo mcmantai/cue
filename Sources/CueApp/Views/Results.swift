@@ -120,7 +120,8 @@ final class Results: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
 /// An app in the list, or something else, with the line that starts its part of the list above it.
 final class ResultCell: NSView {
     private let launcher: Launcher
-    private let part = label(12), name = label(16), aside = label(12)
+    private let part = label(12), name = label(16), aside = label(12), folder = label(13)
+    private let tools: Tools
     private let icon = NSImageView(), mark = Mark(22), alias = Caps(), dot = Box(radius: 2.5)
     private var index = 0
     /// The app's path, or the symbol of what isn't one.
@@ -131,9 +132,10 @@ final class ResultCell: NSView {
 
     init(_ launcher: Launcher) {
         self.launcher = launcher
+        tools = Tools(launcher)
         super.init(frame: .zero)
         icon.imageScaling = .scaleProportionallyUpOrDown
-        for v in [part, icon, mark, name, dot, aside, alias] { addSubview(v) }
+        for v in [part, icon, mark, name, dot, folder, aside, alias, tools] { addSubview(v) }
         mark.translatesAutoresizingMaskIntoConstraints = true
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -152,16 +154,16 @@ final class ResultCell: NSView {
     }
 
     func draw(_ i: Int, _ s: Launcher, _ l: Look) {
-        let row = s.found[i], app = s.app(i), title = s.title(row), naming = !s.naming.isEmpty
+        let row = s.found[i], app = s.app(i), repo = s.repo(i), title = s.title(row), naming = !s.naming.isEmpty
         index = i
         on = i == s.selected
         part.isHidden = !s.lined(i)
         if s.lined(i) { part.say(s.part(i), l.soft) }
-        let shows = app?.path ?? Self.symbol(row), hidden = app.map { s.hidden($0.path) } ?? false
+        let shows = app.map { app in repo.map { "\(app.path) \($0.color)" } ?? app.path } ?? Self.symbol(row), hidden = app.map { s.hidden($0.path) } ?? false
         if picture != shows {
             picture = shows
             icon.image = app == nil ? NSImage(systemSymbolName: shows, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 20, weight: .regular))
-                : CueApp.icon(of: shows)
+                : repo.map { folderIcon($0.color) } ?? CueApp.icon(of: shows)
             icon.imageScaling = app == nil ? .scaleNone : .scaleProportionallyUpOrDown
         }
         icon.contentTintColor = app == nil ? l.text : nil
@@ -178,13 +180,21 @@ final class ResultCell: NSView {
         dot.fill = l.text
         // What to know about the row: the key that opens it while ⌘ is held down, or that the app is hidden and what Return does.
         let n = s.number(i)
-        let word = naming ? "" : n.map { "⌘\($0)" } ?? [hidden ? "Hidden" : "", on ? "\(s.verb(i)) ↩" : ""].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        let opens = on && repo != nil && n == nil && !naming
+        tools.isHidden = !opens
+        if opens {
+            tools.index = i
+            tools.draw(l)
+        }
+        folder.isHidden = repo?.folder.isEmpty != false
+        folder.say(repo?.folder ?? "", l.soft)
+        let word = naming ? "" : n.map { "⌘\($0)" } ?? [hidden ? "Hidden" : "", on && !opens ? "\(s.verb(i)) ↩" : ""].filter { !$0.isEmpty }.joined(separator: "  ·  ")
         aside.isHidden = word.isEmpty
         aside.say(word, l.soft)
         let own = naming ? "" : app.map { s.alias($0.path) } ?? ""
         alias.isHidden = own.isEmpty
         if !own.isEmpty { alias.draw(l, [own]) }
-        setAccessibilityLabel([title, s.isOpen(i) ? "open" : "", own, hidden ? "Hidden" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+        setAccessibilityLabel([title, repo?.folder ?? "", s.isOpen(i) ? "open" : "", own, hidden ? "Hidden" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilitySelected(on)
 
         needsLayout = true
@@ -192,7 +202,8 @@ final class ResultCell: NSView {
 
     private static func symbol(_ row: Row) -> String {
         switch row {
-        case .app: ""
+        case .app, .repo: ""
+        case .repos: "folder"
         case .update: "arrow.down.circle"
         case .answer: "equal"
         case .web: "globe"
@@ -209,6 +220,11 @@ final class ResultCell: NSView {
         icon.frame = iconFrame
         put(mark, 15, CGSize(width: 22, height: 22))
         var right = bounds.width - 14
+        if !tools.isHidden {
+            // As far from the edge of the row as from its top.
+            put(tools, bounds.width - 5 - tools.size.width, tools.size)
+            right = bounds.width - 5 - tools.size.width - 9
+        }
         for v in [aside, alias] where !v.isHidden {
             let size = v.fittingSize
             put(v, right - size.width, size)
@@ -218,6 +234,8 @@ final class ResultCell: NSView {
         let left: CGFloat = answer ? 12 : 50, size = name.fittingSize, width = min(size.width, right - left - (dot.isHidden ? 0 : 14))
         put(name, left, CGSize(width: width, height: size.height))
         put(dot, left + width + 7, CGSize(width: 5, height: 5))
+        let beside = folder.fittingSize, start = left + width + 7
+        put(folder, start, CGSize(width: max(0, min(beside.width, right - start)), height: beside.height))
     }
 
     override func accessibilityPerformPress() -> Bool { launcher.send(.launch(index)); return true }

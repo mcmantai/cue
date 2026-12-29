@@ -14,7 +14,7 @@ import Testing
         b.press(.enter)
         #expect(!s.shown && b.mac.asked.last == "open /Applications/Visual Studio Code.app")
         b.toggle()
-        #expect(s.shown && s.query.isEmpty && s.found.count == 11 && b.name(0) == "Visual Studio Code" && s.part(0) == "Recent" && s.isOpen(1) == false)
+        #expect(s.shown && s.query.isEmpty && s.found.count == 12 && b.name(0) == "Visual Studio Code" && s.part(0) == "Recent" && s.isOpen(1) == false)
     }
 
     // MARK: The list
@@ -99,7 +99,7 @@ import Testing
         s.send(.scrolled(30))
         #expect(s.offset == 30 && s.selected == 0)
         s.send(.scrolled(5000))
-        #expect(s.offset == Launcher.row * 3 + Launcher.foot - Launcher.peek && !s.more.below)
+        #expect(s.offset == Launcher.row * 4 + Launcher.foot - Launcher.peek && !s.more.below)
         s.send(.scrolled(-5000))
         #expect(s.offset == 0)
     }
@@ -109,13 +109,13 @@ import Testing
         #expect(s.selected == 1 && s.offset == 0)
         b.press(.up)
         b.press(.up)
-        #expect(s.selected == 10 && s.offset == Launcher.row * 3 + Launcher.foot - Launcher.peek)
+        #expect(s.selected == 11 && s.offset == Launcher.row * 4 + Launcher.foot - Launcher.peek)
         b.press(.down)
         #expect(s.selected == 0 && s.offset == 0)
         // A longer jump stops at the end.
         b.press(.pageDown)
         b.press(.pageDown)
-        #expect(s.selected == 10)
+        #expect(s.selected == 11)
         b.press(.pageUp)
         b.press(.pageUp)
         #expect(s.selected == 0)
@@ -123,7 +123,7 @@ import Testing
 
     @Test func theAppsOpenedLastComeFirstAlsoAfterARestart() {
         for q in ["safari", "mail", "safari"] { b.open(q) }
-        #expect(s.recent == 2 && s.found.count == 11 && b.names.prefix(3) == ["Safari", "Mail", "Calendar"])
+        #expect(s.recent == 2 && s.found.count == 12 && b.names.prefix(3) == ["Safari", "Mail", "Calendar"])
         // Both lines and seven apps, and a part of the eighth.
         #expect(s.listHeight == Launcher.top + Launcher.head * 2 + Launcher.row * 7 + Launcher.peek)
         #expect(b.saved.recent == ["/Applications/Safari.app", "/Applications/Mail.app"])
@@ -153,7 +153,7 @@ import Testing
     @Test func escapeClearsWhatWasTypedBeforeItClosesCue() {
         b.type("mail")
         b.press(.escape)
-        #expect(s.shown && s.query.isEmpty && s.found.count == 11)
+        #expect(s.shown && s.query.isEmpty && s.found.count == 12)
         b.press(.escape)
         #expect(!s.shown)
     }
@@ -229,7 +229,7 @@ import Testing
 
     @Test func theOtherButtonOpensTheMenuForTheAppUnderIt() {
         s.send(.actionsFor(2))
-        #expect(s.menu && s.selected == 2 && b.name(2) == "Mail" && s.title(.open, s.apps[s.target!]) == "Switch to")
+        #expect(s.menu && s.selected == 2 && b.name(2) == "Mail" && s.title(.open, s.target!) == "Switch to")
         b.press(.escape)
         s.send(.actionsFor(99))
         #expect(!s.menu)

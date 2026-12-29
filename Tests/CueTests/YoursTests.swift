@@ -14,7 +14,7 @@ import Testing
         b.press(.down)
         b.choose(.favorite)
         #expect(s.shown && !s.menu && s.note == "Added to Favorites")
-        #expect(s.favorites == 1 && s.recent == 1 && s.found.count == 11)
+        #expect(s.favorites == 1 && s.recent == 1 && s.found.count == 12)
         #expect(b.names.prefix(2) == ["Safari", "Mail"] && s.selected == 0)
         #expect([0, 1, 2].map(s.part) == ["Favorites", "Recent", "All apps"])
         b.type("notes")
@@ -72,11 +72,11 @@ import Testing
         s.refilter()
         #expect(s.favorites == 1 && s.recent == 1)
         b.press(.up)
-        #expect(s.selected == 10 && s.offset == s.above(11) + Launcher.foot - s.view && !s.more.below)
+        #expect(s.selected == 11 && s.offset == s.above(12) + Launcher.foot - s.view && !s.more.below)
         b.press(.down)
         #expect(s.offset == 0)
         // The rows, one after another, are where the list says they are.
-        #expect((0..<11).reduce(0) { $0 + s.rowHeight($1) } == s.above(11))
+        #expect((0..<12).reduce(0) { $0 + s.rowHeight($1) } == s.above(12))
         #expect((0..<2).reduce(0) { $0 + s.rowHeight($1) } == s.above(2))
     }
 
@@ -86,7 +86,7 @@ import Testing
         b.choose(.hide)
         #expect(s.shown && s.note == "Mail is hidden. You can bring it back in Settings." && s.prefs.favorites.isEmpty)
         b.clear()
-        #expect(s.found.count == 10 && s.favorites == 0)
+        #expect(s.found.count == 11 && s.favorites == 0)
         b.type("mai")
         #expect(s.target == nil)
         b.type("l")
@@ -97,7 +97,7 @@ import Testing
         b.choose(.hide)
         #expect(s.note == "Mail is back in the list")
         b.reopen()
-        #expect(s.found.count == 11 && b.saved.hidden.isEmpty)
+        #expect(s.found.count == 12 && b.saved.hidden.isEmpty)
     }
 
     // MARK: The page with your apps
@@ -207,7 +207,7 @@ import Testing
         openYours()
         #expect(s.listHeight <= Launcher.height - Launcher.said && s.listHeight > Launcher.top + Launcher.row * 7 && s.more == (false, true))
         b.press(.up)
-        #expect(s.owned == 10 && s.more == (true, false))
+        #expect(s.owned == 11 && s.more == (true, false))
         b.press(.down)
         #expect(s.owned == 0 && s.more == (false, true))
         s.send(.scrolled(9999))

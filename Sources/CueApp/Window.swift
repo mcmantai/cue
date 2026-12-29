@@ -110,7 +110,7 @@ final class Window: NSObject, NSWindowDelegate {
             }
             return
         }
-        let opening = !panel.isVisible, turning = !opening && before?.list.page != s.page
+        let opening = !panel.isVisible, turning = !opening && (before?.list.page != s.page || before?.list.inside != (s.page == .search && s.inside))
         // The page before goes as it is, and the next is only drawn once that is out of sight.
         if going && !glide.gone { return }
         if turning && !going && !s.still {
@@ -188,7 +188,7 @@ final class Window: NSObject, NSWindowDelegate {
         wash.draw(glide)
         if s.listed, let area = search.area {
             band.frame = area
-            band.fade(s.page == .settings ? (false, false) : s.more)
+            band.fade(s.page == .settings || s.page == .setup ? (false, false) : s.more)
         }
         band.draw(glide, plain.selected.blended(withFraction: glow, of: look.selected) ?? look.selected)
         var tail = plain
@@ -255,7 +255,7 @@ final class Window: NSObject, NSWindowDelegate {
     private func make(_ page: Page) -> PageView {
         let view: PageView = switch page {
         case .update: UpdatePage(launcher)
-        case .notes, .search, .settings, .yours: NotesPage(launcher)
+        case .notes, .search, .settings, .setup, .yours: NotesPage(launcher)
         }
         pages[page] = view
         return view
@@ -306,6 +306,8 @@ final class Window: NSObject, NSWindowDelegate {
             return true
         }
         if launcher.listed && search.composing { return false }
+        // Inside what was typed, the arrow moves the caret.
+        if event.keyCode == 124 && launcher.page == .search && !launcher.menu && !search.atEnd { return false }
         if let key = Key(event), let message = launcher.message(for: key, mods) {
             launcher.send(message)
             return true

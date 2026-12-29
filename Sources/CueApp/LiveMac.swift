@@ -3,7 +3,7 @@ import Carbon
 import CueCore
 import ServiceManagement
 
-struct Disk: Files {
+nonisolated struct Disk: Files {
     func list(_ dir: String) -> [String]? { try? FileManager.default.contentsOfDirectory(atPath: dir) }
     func isFolder(_ path: String) -> Bool { (try? FileManager.default.attributesOfItem(atPath: path))?[.type] as? FileAttributeType == .typeDirectory }
     func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
@@ -39,6 +39,67 @@ final class LiveMac: Mac {
         // Told once Cue is away, so that it can come back to say so.
         guard FileManager.default.fileExists(atPath: path) else { Task { send(.openFailed) }; return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
+    }
+
+    // MARK: Repos
+
+    private static let ids: [Editor: String] = [
+        .code: "com.microsoft.VSCode", .cursor: "com.todesktop.230313mzl4w4u92", .zed: "dev.zed.Zed",
+        .windsurf: "com.exafunction.windsurf", .sublime: "com.sublimetext.4", .xcode: "com.apple.dt.Xcode",
+    ]
+
+    var editors: [Editor] { Editor.allCases.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.ids[$0]!) != nil } }
+
+    func open(_ folder: String, in editor: Editor) {
+        var path = folder
+        // Xcode opens a project, and not the folder it is in, where there is one.
+        if editor == .xcode, let names = Disk().list(folder)?.sorted(),
+           let name = names.first(where: { $0.hasSuffix(".xcworkspace") }) ?? names.first(where: { $0.hasSuffix(".xcodeproj") }) ?? names.first(where: { $0 == "Package.swift" }) {
+            path = "\(folder)/\(name)"
+        }
+        open(path, with: Self.ids[editor]!)
+    }
+
+    func openTerminal(_ folder: String) { open(folder, with: "com.apple.Terminal") }
+
+    private func open(_ path: String, with id: String) {
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id), Disk().exists(path) else { Task { send(.openFailed) }; return }
+        NSWorkspace.shared.open([URL(filePath: path)], withApplicationAt: app, configuration: .init()) { _, error in
+            if error != nil { Task { @MainActor in self.send(.openFailed) } }
+        }
+    }
+
+    private var asking: NSOpenPanel?
+
+    func chooseFolder(_ now: String?) {
+        // Asked for again while it is still open.
+        if let asking { NSApp.activate(); asking.makeKeyAndOrderFront(nil); return }
+        let panel = NSOpenPanel(), before = NSWorkspace.shared.frontmostApplication
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.message = "Choose the folder your repos are in."
+        panel.prompt = "Choose"
+        if let now { panel.directoryURL = URL(filePath: now) }
+        asking = panel
+        NSApp.activate()
+        panel.begin { [unowned self] answer in
+            let path = answer == .OK ? panel.url?.path : nil
+            asking = nil
+            // The app from before is in front again first, so that Cue then lies over it as it always does.
+            if let before, before != .current { before.activate() }
+            Task {
+                try? await Task.sleep(for: .milliseconds(200))
+                self.send(.choseFolder(path))
+            }
+        }
+    }
+
+    /// Out of the way, since macOS may first ask the user whether Cue may look there.
+    func findRepos(_ folder: String) {
+        Task {
+            let found = await Task.detached(priority: .userInitiated) { Repos.scan(folder, files: Disk()) }.value
+            send(.repos(folder, found))
+        }
     }
 
     func copy(_ text: String) {

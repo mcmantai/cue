@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// What the window is showing.
-public enum Page: Sendable { case search, settings, update, notes, yours }
+public enum Page: Sendable { case search, settings, setup, update, notes, yours }
 
 public enum Message: Sendable {
     /// The shortcut was pressed.
@@ -22,6 +22,11 @@ public enum Message: Sendable {
     case scrolled(CGFloat)
     case launch(Int)
     case launchSelected
+    /// To the next tool of the selected repo, or the one before. The pointer is over a tool of this result.
+    case turnTool(Int)
+    case pointTool(Int, Int, CGPoint)
+    /// Opens the selected repo with this.
+    case useTool(Tool)
     /// ⌘ is held down, or no longer.
     case holding(Bool)
     /// Moves the selected favorite this far down among the favorites.
@@ -48,6 +53,11 @@ public enum Message: Sendable {
     case openNotes
     /// To the favorites, aliases and hidden apps.
     case openYours
+    /// To the folder and the editor of the repos.
+    case openSetup
+    case askFolder
+    case forgetFolder
+    case editor(Editor)
     case checkNow
     case watchUpdates
     case update
@@ -67,6 +77,10 @@ public enum Message: Sendable {
     case recorded(Hotkey)
     case recordCancelled
     case openFailed
+    /// The user chose this folder for the repos, or none.
+    case choseFolder(String?)
+    /// The repos in a folder, or nil when it couldn't be read.
+    case repos(String, [Repo]?)
     /// GitHub answered with its newest version and what that says is new.
     case updateChecked(version: String, notes: String)
     case updateFailed(Why)
@@ -94,7 +108,7 @@ extension Launcher {
             }
             switch (key, mods) {
             // What was typed goes first.
-            case (.escape, []): return query.isEmpty ? .hide : .typed("")
+            case (.escape, []): return !query.isEmpty ? .typed("") : inside ? .back : .hide
             case (.char(","), .cmd): return .openSettings
             case (.char("k"), .cmd): return .actions
             case (.char("c"), [.cmd, .shift]): return .act(.copyPath)
@@ -106,6 +120,11 @@ extension Launcher {
             case (.pageUp, []): return .step(-inSight)
             case (.enter, []): return .launchSelected
             case (.enter, .cmd): return .act(.reveal)
+            case (.enter, .opt): return inside ? .useTool(.terminal) : nil
+            case (.enter, .shift): return inside ? .useTool(.github) : nil
+            // Before the first tool, the arrow is for the text again.
+            case (.right, []): return tools.isEmpty ? nil : .turnTool(1)
+            case (.left, []): return tools.isEmpty || tool == 0 ? nil : .turnTool(-1)
             // For any other app these are for the text.
             case (.down, .opt): return selected < favorites ? .moveFavorite(1) : nil
             case (.up, .opt): return selected < favorites ? .moveFavorite(-1) : nil
@@ -114,7 +133,7 @@ extension Launcher {
                 return .launch(firstInSight + n - 1)
             default: return nil
             }
-        case .settings:
+        case .settings, .setup:
             switch (key, mods) {
             case (.char(","), .cmd): return .back
             case (.enter, []): return .press(chosen)
@@ -154,6 +173,8 @@ extension Launcher {
         case (.up, []): .stepAction(-1)
         case (.enter, []): .runAction
         case (.enter, .cmd): .act(.reveal)
+        case (.enter, .opt): inside ? .act(.terminal) : nil
+        case (.enter, .shift): inside ? .act(.github) : nil
         case (.char("c"), [.cmd, .shift]): .act(.copyPath)
         default: nil
         }

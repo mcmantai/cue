@@ -128,7 +128,9 @@ func spacer() -> NSView {
 }
 
 /// An app's icon. macOS keeps Safari elsewhere, and would draw the arrow of a link on it.
-func icon(of path: String) -> NSImage { NSWorkspace.shared.icon(forFile: URL(filePath: path).resolvingSymlinksInPath().path) }
+func icon(of path: String) -> NSImage {
+    path == App.repos.path ? reposIcon : NSWorkspace.shared.icon(forFile: URL(filePath: path).resolvingSymlinksInPath().path)
+}
 
 /// Keys drawn as keycaps.
 final class Caps: NSStackView {
