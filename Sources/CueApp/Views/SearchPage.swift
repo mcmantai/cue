@@ -81,7 +81,7 @@ final class SearchPage: Box, NSTextFieldDelegate {
     var spot: (y: CGFloat, high: CGFloat) {
         let s = launcher, high: CGFloat, end: CGFloat
         switch s.page {
-        case .settings, .setup:
+        case .settings, .setup, .pick:
             high = Launcher.settingRow
             end = s.settings.prefix(s.chosen + 1).reduce(0) { $0 + Launcher.settingRow + (s.part($1).isEmpty ? 0 : Launcher.head) }
         case .yours:
@@ -100,7 +100,7 @@ final class SearchPage: Box, NSTextFieldDelegate {
     var shown: (list: Shown, at: Int) {
         let s = launcher
         return switch s.page {
-        case .settings, .setup: (Shown(page: s.page, settings: s.settings), s.chosen)
+        case .settings, .setup, .pick: (Shown(page: s.page, settings: s.settings), s.chosen)
         case .yours: (Shown(page: s.page, own: s.yours.map(\.app)), s.owned)
         default: (Shown(page: s.page, rows: s.found, naming: s.naming, inside: s.inside), s.selected)
         }
@@ -118,7 +118,7 @@ final class SearchPage: Box, NSTextFieldDelegate {
     var typing: NSTextField? { launcher.menu ? nil : launcher.page == .yours && !launcher.naming.isEmpty ? own.field : field }
 
     func draw(_ l: Look) {
-        let s = launcher, home = s.page == .search, inside = home && s.inside, setting = s.page == .settings || s.page == .setup, naming = home && !s.naming.isEmpty, hinting = home && !inside && s.hinting && !naming && s.query.isEmpty
+        let s = launcher, home = s.page == .search, inside = home && s.inside, setting = [.settings, .setup, .pick].contains(s.page), naming = home && !s.naming.isEmpty, hinting = home && !inside && s.hinting && !naming && s.query.isEmpty
         mark.isHidden = naming || !home || inside
         back.isHidden = naming || (home && !inside)
         back.draw(l)
@@ -126,7 +126,7 @@ final class SearchPage: Box, NSTextFieldDelegate {
         mark.draw(l, still: s.calm || !hinting)
         picture.isHidden = !naming
         if naming { picture.image = s.repo(s.selected).map { folderIcon($0.color) } ?? CueApp.icon(of: s.naming) }
-        if !home { drawField(l, s.filter, hint: s.page == .setup ? "Repos" : setting ? "Search settings" : "Find any app") }
+        if !home { drawField(l, s.filter, hint: s.page == .setup ? "Repos" : s.page == .pick ? (s.picking == .editor ? "Choose an editor" : "Choose a terminal") : setting ? "Search settings" : "Find any app") }
         else { drawField(l, naming ? s.draft : s.query, hint: naming ? s.aboutAlias : inside ? "Find a repo" : s.engine == .off ? "Apps or math" : "Apps, math or the web") }
 
         let empty = home ? s.found.isEmpty : setting ? s.settings.isEmpty : s.yours.isEmpty

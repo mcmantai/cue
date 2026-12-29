@@ -103,20 +103,20 @@ extension Launcher {
     public var saying: (text: String, bad: Bool) {
         switch page {
         case .settings: (settingsProblem, true)
-        case .setup: ([hotkeyProblem, lost ? "Cue couldn't read this folder. Choose it again to allow that." : "", reposRefused ? Self.used : "", saveProblem].first { !$0.isEmpty } ?? "", true)
+        case .setup, .pick: ([hotkeyProblem, lost ? "Cue couldn't read this folder. Choose it again to allow that." : "", reposRefused ? Self.used : "", saveProblem].first { !$0.isEmpty } ?? "", true)
         case .yours: (launchProblem.isEmpty ? saveProblem : launchProblem, true)
         default: launchProblem.isEmpty ? (note, false) : (launchProblem, true)
         }
     }
 
     /// Whether the page is a list below the search field. The settings and your apps are too.
-    public var listed: Bool { [.search, .settings, .setup, .yours].contains(page) }
+    public var listed: Bool { [.search, .settings, .setup, .pick, .yours].contains(page) }
 
     /// How high the window is with a list in it: as high as what is in sight, with room for one line when there is nothing.
     /// The other pages are as high as what is on them.
     public var listHeight: CGFloat {
         let list = switch page {
-        case .settings, .setup: settings.reduce(Self.foot) { $0 + Self.settingRow + (part($1).isEmpty ? 0 : Self.head) }
+        case .settings, .setup, .pick: settings.reduce(Self.foot) { $0 + Self.settingRow + (part($1).isEmpty ? 0 : Self.head) }
         case .yours: ownView
         default: pinned + view
         }

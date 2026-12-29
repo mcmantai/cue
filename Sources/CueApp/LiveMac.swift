@@ -44,53 +44,72 @@ final class LiveMac: Mac {
 
     // MARK: Repos
 
-    private static let ids: [Editor: String] = [
-        .code: "com.microsoft.VSCode", .cursor: "com.todesktop.230313mzl4w4u92", .zed: "dev.zed.Zed",
-        .windsurf: "com.exafunction.windsurf", .sublime: "com.sublimetext.4", .xcode: "com.apple.dt.Xcode",
+    func has(_ app: Opener) -> Bool { whereIs(app) != nil }
+
+    /// These don't open a folder they are given, but start in the one that is named this way.
+    private static let starts: [String: [String]] = [
+        "org.alacritty": ["--working-directory"], "net.kovidgoyal.kitty": ["--directory"], "com.github.wez.wezterm": ["start", "--cwd"],
     ]
 
-    var editors: [Editor] { Editor.allCases.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.ids[$0]!) != nil } }
-
-    func open(_ folder: String, in editor: Editor) {
+    func open(_ folder: String, in app: Opener) {
+        guard let place = whereIs(app), Disk().exists(folder) else { Task { send(.openFailed) }; return }
+        let how = NSWorkspace.OpenConfiguration()
+        let done: @Sendable (NSRunningApplication?, (any Error)?) -> Void = { _, error in
+            if error != nil { Task { @MainActor in self.send(.openFailed) } }
+        }
+        if let words = Self.starts[app.id] {
+            how.arguments = words + [folder]
+            how.createsNewApplicationInstance = true
+            NSWorkspace.shared.openApplication(at: place, configuration: how, completionHandler: done)
+            return
+        }
         var path = folder
         // Xcode opens a project, and not the folder it is in, where there is one.
-        if editor == .xcode, let names = Disk().list(folder)?.sorted(),
+        if app.id == "com.apple.dt.Xcode", let names = Disk().list(folder)?.sorted(),
            let name = names.first(where: { $0.hasSuffix(".xcworkspace") }) ?? names.first(where: { $0.hasSuffix(".xcodeproj") }) ?? names.first(where: { $0 == "Package.swift" }) {
             path = "\(folder)/\(name)"
         }
-        open(path, with: Self.ids[editor]!)
-    }
-
-    func openTerminal(_ folder: String) { open(folder, with: "com.apple.Terminal") }
-
-    private func open(_ path: String, with id: String) {
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id), Disk().exists(path) else { Task { send(.openFailed) }; return }
-        NSWorkspace.shared.open([URL(filePath: path)], withApplicationAt: app, configuration: .init()) { _, error in
-            if error != nil { Task { @MainActor in self.send(.openFailed) } }
-        }
+        NSWorkspace.shared.open([URL(filePath: path)], withApplicationAt: place, configuration: how, completionHandler: done)
     }
 
     private var asking: NSOpenPanel?
 
     func chooseFolder(_ now: String?) {
+        ask({ panel in
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.message = "Choose the folder your repos are in."
+            if let now { panel.directoryURL = URL(filePath: now) }
+        }) { .choseFolder($0?.path) }
+    }
+
+    func chooseApp(_ slot: Slot) {
+        ask({ panel in
+            panel.allowedContentTypes = [.application]
+            panel.message = "Choose the \(slot == .editor ? "editor" : "terminal") your repos open in."
+            panel.directoryURL = URL(filePath: "/Applications")
+        }) { url in
+            .choseApp(url.map { Opener($0.deletingPathExtension().lastPathComponent, Bundle(url: $0)?.bundleIdentifier ?? $0.path) })
+        }
+    }
+
+    /// Shows the window that asks for a file, and sends what `answer` makes of the one that is chosen, or of none.
+    private func ask(_ setUp: (NSOpenPanel) -> Void, _ answer: @escaping (URL?) -> Message) {
         // Asked for again while it is still open.
         if let asking { NSApp.activate(); asking.makeKeyAndOrderFront(nil); return }
         let panel = NSOpenPanel(), before = NSWorkspace.shared.frontmostApplication
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.message = "Choose the folder your repos are in."
         panel.prompt = "Choose"
-        if let now { panel.directoryURL = URL(filePath: now) }
+        setUp(panel)
         asking = panel
         NSApp.activate()
-        panel.begin { [unowned self] answer in
-            let path = answer == .OK ? panel.url?.path : nil
+        panel.begin { [unowned self] said in
+            let url = said == .OK ? panel.url : nil
             asking = nil
             // The app from before is in front again first, so that Cue then lies over it as it always does.
             if let before, before != .current { before.activate() }
             Task {
                 try? await Task.sleep(for: .milliseconds(200))
-                self.send(.choseFolder(path))
+                self.send(answer(url))
             }
         }
     }
@@ -98,8 +117,11 @@ final class LiveMac: Mac {
     /// Out of the way, since macOS may first ask the user whether Cue may look there.
     func findRepos(_ folder: String) {
         Task {
-            let found = await Task.detached(priority: .userInitiated) { Repos.scan(folder, files: Disk()) }.value
-            send(.repos(folder, found))
+            let (found, others) = await Task.detached(priority: .userInitiated) {
+                let found = Repos.scan(folder, files: Disk())
+                return (found, Repos.others(folder, found ?? [], files: Disk()))
+            }.value
+            send(.repos(folder, found, others: others))
         }
     }
 

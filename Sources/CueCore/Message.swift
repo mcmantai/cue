@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// What the window is showing.
-public enum Page: Sendable { case search, settings, setup, update, notes, yours }
+public enum Page: Sendable { case search, settings, setup, pick, update, notes, yours }
 
 public enum Message: Sendable {
     /// The shortcut was pressed, or that of Repos.
@@ -54,11 +54,14 @@ public enum Message: Sendable {
     case openNotes
     /// To the favorites, aliases and hidden apps.
     case openYours
-    /// To the folder and the editor of the repos.
+    /// To the folder of the repos and the apps they open in.
     case openSetup
     case askFolder
     case forgetFolder
-    case editor(Editor)
+    /// To the editors or the terminals, to choose this one, or to ask for one that isn't there.
+    case openPicker(Slot)
+    case pickApp(Opener)
+    case askApp
     case checkNow
     case watchUpdates
     case update
@@ -81,8 +84,10 @@ public enum Message: Sendable {
     case openFailed
     /// The user chose this folder for the repos, or none.
     case choseFolder(String?)
-    /// The repos in a folder, or nil when it couldn't be read.
-    case repos(String, [Repo]?)
+    /// The user chose this app for the repos, or none.
+    case choseApp(Opener?)
+    /// The repos in a folder, or nil when it couldn't be read, and how many other folders are in it.
+    case repos(String, [Repo]?, others: Int = 0)
     /// GitHub answered with its newest version and what that says is new.
     case updateChecked(version: String, notes: String)
     case updateFailed(Why)
@@ -123,7 +128,7 @@ extension Launcher {
             case (.enter, []): return .launchSelected
             case (.enter, .cmd): return .act(.reveal)
             case (.enter, .opt): return inside ? .useTool(.terminal) : nil
-            case (.enter, .shift): return inside ? .useTool(.github) : nil
+            case (.enter, .shift): return inside ? .useTool(.web) : nil
             // Before the first tool, the arrow is for the text again.
             case (.right, []): return tools.isEmpty ? nil : .turnTool(1)
             case (.left, []): return tools.isEmpty || tool == 0 ? nil : .turnTool(-1)
@@ -135,7 +140,7 @@ extension Launcher {
                 return .launch(firstInSight + n - 1)
             default: return nil
             }
-        case .settings, .setup:
+        case .settings, .setup, .pick:
             switch (key, mods) {
             case (.char(","), .cmd): return .back
             case (.enter, []): return .press(chosen)
@@ -176,7 +181,7 @@ extension Launcher {
         case (.enter, []): .runAction
         case (.enter, .cmd): .act(.reveal)
         case (.enter, .opt): inside ? .act(.terminal) : nil
-        case (.enter, .shift): inside ? .act(.github) : nil
+        case (.enter, .shift): inside ? .act(.web) : nil
         case (.char("c"), [.cmd, .shift]): .act(.copyPath)
         default: nil
         }

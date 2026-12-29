@@ -27,6 +27,12 @@ let reposIcon = NSImage(size: CGSize(width: 64, height: 64), flipped: true) { _ 
 }
 @MainActor private var folders: [UInt32: NSImage] = [:]
 
+/// Where an app that repos open in is, or nil when it isn't on this Mac.
+func whereIs(_ app: Opener) -> URL? {
+    if app.id.hasPrefix("/") { return FileManager.default.fileExists(atPath: app.id) ? URL(filePath: app.id) : nil }
+    return NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.id)
+}
+
 /// A folder with its tab at the top left.
 private nonisolated func folder(_ r: CGRect, radius: CGFloat) -> NSBezierPath {
     let tab = r.height * 0.14, path = NSBezierPath()
@@ -87,7 +93,7 @@ final class Tools: Box {
             switch t {
             case .editor: "chevron.left.forwardslash.chevron.right"
             case .terminal: "terminal"
-            case .github: "arrow.triangle.branch"
+            case .web: "arrow.triangle.branch"
             case .finder: "folder"
             }
         }
@@ -103,7 +109,9 @@ final class Tools: Box {
             toolTip = word
             setAccessibilityLabel(word)
             setAccessibilitySelected(on)
-            let size = name.fittingSize
+            // The name of a server may be long.
+            var size = name.fittingSize
+            size.width = min(size.width, 170)
             wide = on ? 33 + size.width : 32
             icon.frame = CGRect(x: on ? 7 : 6, y: 4, width: 20, height: 20)
             name.frame = CGRect(x: 29, y: ((28 - size.height) / 2).rounded(), width: size.width, height: size.height)

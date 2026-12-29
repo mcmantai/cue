@@ -308,6 +308,16 @@ import Testing
         window.search.field.currentEditor()?.selectedRange = NSRange(location: 3, length: 0)
         #expect(window.search.atEnd)
         // Clicking a tool opens the repo with it.
-        #expect(try (tools().subviews[1] as? Press)?.accessibilityPerformPress() == true && b.mac.asked.last == "terminal /me/Code/cue")
+        #expect(try (tools().subviews[1] as? Press)?.accessibilityPerformPress() == true && b.mac.asked.last == "Terminal /me/Code/cue")
+    }
+
+    @Test func theWindowShowsTheTerminalsToPickFrom() {
+        s.prefs.folder = "/me/Code"
+        s.send(.openSetup)
+        s.send(.openPicker(.terminal))
+        #expect(s.page == .pick && window.panel.frame.height == s.listHeight && window.search.shown.list.settings.count == 3 && window.search.field.placeholderAttributedString?.string == "Choose a terminal")
+        key(126)
+        key(36)
+        #expect(s.page == .setup && s.terminal.name == "Warp" && window.search.shown.at == 2)
     }
 }

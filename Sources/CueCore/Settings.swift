@@ -1,11 +1,14 @@
 import CoreGraphics
 
 /// The lines of the settings, in order.
-public enum Setting: CaseIterable, Sendable { case shortcut, theme, login, web, yours, repos, updates, notes, quit
+public enum Setting: Equatable, Sendable { case shortcut, theme, login, web, yours, repos, updates, notes, quit
     // These are on a page of their own, which Repos opens.
-    case folder, editor, reposKeys, forget
+    case folder, editor, terminal, reposKeys, forget
+    // And these on that of the editors or the terminals: an app, and asking for one that isn't there.
+    case app(Opener), another
 
-    static let setup: [Setting] = [.folder, .editor, .reposKeys, .forget], main = allCases.filter { !setup.contains($0) }
+    static let main: [Setting] = [.shortcut, .theme, .login, .web, .yours, .repos, .updates, .notes, .quit]
+    static let setup: [Setting] = [.folder, .editor, .terminal, .reposKeys, .forget]
 }
 
 /// The settings: a list like that of the apps, of which one is selected and can be changed.
@@ -18,9 +21,10 @@ extension Launcher {
     /// The settings that match what was typed. All of them when that is nothing.
     public var settings: [Setting] {
         let q = filter.trimmed
-        let all = page != .setup ? Setting.main : prefs.folder == nil ? [.folder, .reposKeys] : Setting.setup.filter { $0 != .editor || !editors.isEmpty }
+        let all = page == .pick ? (picking == .editor ? editors : terminals).map(Setting.app) + [.another] : page != .setup ? Setting.main : prefs.folder == nil ? [.folder, .reposKeys] : Setting.setup
         if q.isEmpty { return all }
-        return all.filter { s in Apps.matches(title(s), q) || Self.words(s).contains { Apps.starts($0, q) } }
+        // An app that isn't found is what asking for one is for.
+        return all.filter { s in s == .another || Apps.matches(title(s), q) || Self.words(s).contains { Apps.starts($0, q) } }
     }
 
     /// Where the selected setting is among them.
@@ -35,7 +39,10 @@ extension Launcher {
         case .yours: "Your apps"
         case .repos: "Repos"
         case .folder: "Folder"
-        case .editor: "Open in"
+        case .editor: "Editor"
+        case .terminal: "Terminal"
+        case .app(let app): app.name
+        case .another: "Another app…"
         case .forget: "Turn off"
         case .updates: "Updates"
         case .notes: "What’s new"
@@ -51,11 +58,12 @@ extension Launcher {
         case .login: ["start"]
         case .web: Engine.allCases.filter { $0 != .off }.map(\.rawValue) + ["engine"]
         case .yours: ["favorites", "aliases", "hidden"]
-        case .repos: ["git", "repositories", "code", "folder", "editor", "developer", "shortcut", "hotkey"]
-        case .editor: Editor.allCases.map(\.rawValue)
+        case .repos: ["git", "repositories", "code", "folder", "editor", "terminal", "developer", "shortcut", "hotkey"]
+        case .editor: Opener.editors.map(\.name) + ["open"]
+        case .terminal: Opener.terminals.map(\.name) + ["open"]
         case .updates: ["check", "version"]
         case .notes: ["release notes", "notes", "version"]
-        case .quit, .folder, .forget: []
+        case .quit, .folder, .forget, .app, .another: []
         }
     }
 
@@ -83,8 +91,10 @@ extension Launcher {
         case .notes: version
         case .repos: prefs.folder == nil ? "Off" : lost ? "Can't be read" : looked ? countedRepos : ""
         case .folder: folderName
-        case .editor: editor?.rawValue ?? ""
-        case .quit, .forget: ""
+        case .editor: editor?.name ?? "None"
+        case .terminal: terminal.name
+        case .app(let app): app.id == (picking == .editor ? editor : terminal)?.id ? "✓" : ""
+        case .quit, .forget, .another: ""
         }
     }
 
@@ -97,12 +107,13 @@ extension Launcher {
         case .web: engine == .off ? "Cue only finds apps" : "When nothing else matches"
         case .yours: "Favorites, aliases and hidden apps"
         case .repos: "Git repositories in a folder you choose"
-        case .folder: prefs.folder == nil ? "Cue finds the Git repositories inside it" : ""
+        case .folder: prefs.folder == nil ? "Cue finds the Git repositories inside it" : lost || !looked ? "" : countedRepos + (leftOut == 0 ? "" : leftOut == 1 ? ". 1 other folder is left out" : ". \(leftOut) other folders are left out")
+        case .another: "If yours isn’t listed"
         case .forget: "Your repos stay where they are"
         case .updates:
             work == .checking ? "Checking…" : work == .installing ? "" : offered ? "\(newest) is ready"
                 : !updatable ? "This copy was built on this Mac" : upToDate ? "Cue is up to date" : ""
-        case .theme, .notes, .quit, .editor: ""
+        case .theme, .notes, .quit, .editor, .terminal, .app: ""
         }
     }
 
@@ -112,7 +123,6 @@ extension Launcher {
         case .theme: Theme.allCases.map(\.rawValue)
         case .login: login == .unavailable ? [] : ["Off", "On"]
         case .web: Engine.allCases.map(\.rawValue)
-        case .editor: editors.map(\.rawValue)
         case .updates: updatable && work != .installing ? ["Off", "Daily"] : []
         default: []
         }
@@ -124,7 +134,6 @@ extension Launcher {
         case .theme: Theme.allCases.firstIndex(of: prefs.theme) ?? 0
         case .login: login == .off ? 0 : 1
         case .web: Engine.allCases.firstIndex(of: engine) ?? 0
-        case .editor: editors.firstIndex { $0 == editor } ?? 0
         case .updates: prefs.updates ? 1 : 0
         default: 0
         }
@@ -143,7 +152,9 @@ extension Launcher {
         case .updates: work == .checking ? "" : offered ? "See what’s new" : updatable ? "Check now" : ""
         case .notes: "Read"
         case .quit: "Quit"
-        case .theme, .web, .editor: ""
+        case .editor, .terminal, .another: "Choose"
+        case .app: value(s).isEmpty ? "Choose" : ""
+        case .theme, .web: ""
         }
     }
 
@@ -161,7 +172,6 @@ extension Launcher {
         switch s {
         case .theme: react(.theme(Theme.allCases[n]))
         case .web: react(.engine(Engine.allCases[n]))
-        case .editor: react(.editor(editors[n]))
         case .login: react(.login)
         case .updates: react(.watchUpdates)
         default: break
@@ -181,12 +191,16 @@ extension Launcher {
         case .yours: react(.openYours)
         case .repos: react(.openSetup)
         case .folder: react(.askFolder)
+        case .editor: react(.openPicker(.editor))
+        case .terminal: react(.openPicker(.terminal))
+        case .app(let app): react(.pickApp(app))
+        case .another: react(.askApp)
         case .forget: react(.forgetFolder)
         case .notes: react(.openNotes)
         case .quit: react(.quit)
         case .login where login == .needsApproval: react(.loginSettings)
         case .updates: if offered { react(.openUpdate) } else if updatable { react(.checkNow) }
-        case .theme, .web, .login, .editor:
+        case .theme, .web, .login:
             let all = options(s)
             if !all.isEmpty { choose((option(s) + 1) % all.count) }
         }

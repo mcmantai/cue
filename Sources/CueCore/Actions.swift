@@ -1,6 +1,6 @@
 import CoreGraphics
 
-public enum Action: Sendable { case open, terminal, github, reveal, copyPath, favorite, alias, hide, quit }
+public enum Action: Sendable { case open, terminal, web, reveal, copyPath, favorite, alias, hide, quit }
 
 /// What else can be done with the selected app: a menu over the launcher, opened with ⌘K.
 extension Launcher {
@@ -14,7 +14,7 @@ extension Launcher {
     public var actions: [Action] {
         guard let app = target else { return [] }
         if let p = repo(selected) {
-            return tools(p).map { [.editor: .open, .terminal: .terminal, .github: .github, .finder: .reveal][$0]! } + [.copyPath, .alias, .hide]
+            return tools(p).map { [.editor: .open, .terminal: .terminal, .web: .web, .finder: .reveal][$0]! } + [.copyPath, .alias, .hide]
         }
         // Repos is only in Cue.
         var out: [Action] = app.isRepos ? [.open] : [.open, .reveal, .copyPath]
@@ -40,8 +40,8 @@ extension Launcher {
     public func title(_ a: Action, _ app: App) -> String {
         switch a {
         case .open: repo(selected) != nil ? "Open in \(word(.editor))" : running ? "Switch to" : "Open"
-        case .terminal: "Open in Terminal"
-        case .github: "Open on GitHub"
+        case .terminal: "Open in \(word(.terminal))"
+        case .web: "Open on \(word(.web))"
         case .reveal: "Show in Finder"
         case .copyPath: "Copy path"
         case .favorite: favorite(app.path) ? "Remove from Favorites" : "Add to Favorites"
@@ -55,7 +55,7 @@ extension Launcher {
         switch a {
         case .open: ["↩"]
         case .terminal: ["⌥", "↩"]
-        case .github: ["⇧", "↩"]
+        case .web: ["⇧", "↩"]
         case .reveal: ["⌘", "↩"]
         case .copyPath: ["⇧", "⌘", "C"]
         default: []
@@ -67,7 +67,7 @@ extension Launcher {
         switch a {
         case .open: if inside { use(.editor) } else { launch(selected) }; return
         case .terminal: use(.terminal); return
-        case .github: use(.github); return
+        case .web: use(.web); return
         case .reveal where inside: use(.finder); return
         case .reveal where app.isRepos, .copyPath where app.isRepos: return
         // These change the list, so Cue stays open to show it.

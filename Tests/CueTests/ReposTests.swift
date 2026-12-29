@@ -12,14 +12,19 @@ import Testing
 
     init() {
         for path in ["/me/Code/cue/.git", "/me/Code/notes-api/.git", "/me/Code/clients/calendar-sync/.git", "/me/Code/dotfiles/.git",
-                     "/me/Code/cue/inside/.git", "/me/Code/node_modules/thing/.git", "/me/Code/.hidden/thing/.git", "/me/Code/a/b/c/deep/.git", "/me/Code/plain/src"] { b.files.put(path) }
+                     "/me/Code/cue/inside/.git", "/me/Code/node_modules/thing/.git", "/me/Code/.hidden/thing/.git", "/me/Code/a/b/c/deep/.git"] { b.files.put("\(path)/HEAD") }
+        // Neither of these is a repository, though one has a ".git" that something left behind.
+        for path in ["/me/Code/plain/src", "/me/Code/leftover/.git"] { b.files.put(path) }
         for name in ["cue", "notes-api", "clients/calendar-sync"] {
             b.files.files["/me/Code/\(name)/.git/config"] = Data("[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@github.com:me/\(name.split(separator: "/").last!).git\n".utf8)
         }
     }
 
     /// Answers as macOS would.
-    func answer() { s.send(.repos("/me/Code", Repos.scan("/me/Code", files: b.files))) }
+    func answer() {
+        let found = Repos.scan("/me/Code", files: b.files)
+        s.send(.repos("/me/Code", found, others: Repos.others("/me/Code", found ?? [], files: b.files)))
+    }
     func setUp() {
         s.prefs.folder = "/me/Code"
         b.reopen()
@@ -32,8 +37,10 @@ import Testing
     @Test func repositoriesAreFoundButNotInsideOneAnother() throws {
         let all = try #require(Repos.scan("/me/Code", files: b.files))
         #expect(all.map(\.name) == ["calendar-sync", "cue", "dotfiles", "notes-api"])
-        #expect(all.map(\.folder) == ["Code/clients", "Code", "Code", "Code"])
+        #expect(all.map(\.folder) == ["clients", "", "", ""])
         #expect(all[1].page?.absoluteString == "https://github.com/me/cue" && all[2].page == nil)
+        // Those without one: "a", whose repository is too deep, "plain" and "leftover".
+        #expect(Repos.others("/me/Code", all, files: b.files) == 3 && Repos.others("/me/Code/cue", [all[1]], files: b.files) == 0 && Repos.others("/gone", [], files: b.files) == 0)
         // A folder that is a repository itself, and one that can't be read.
         #expect(Repos.scan("/me/Code/cue", files: b.files)?.map(\.name) == ["cue"])
         #expect(Repos.scan("/gone", files: b.files) == nil)
@@ -62,12 +69,30 @@ import Testing
         func write(_ data: Data, to path: String) -> Bool { files.write(data, to: path) }
     }
 
-    @Test func addressesOnGitHubBecomePagesWithoutAnyKey() {
+    @Test func addressesBecomePagesWithoutAnyKey() {
         for address in ["git@github.com:me/cue.git", "https://github.com/me/cue", "https://github.com/me/cue.git/", "ssh://git@github.com/me/cue.git", "ssh://git@github.com:22/me/cue.git",
-                        "https://key@github.com/me/cue.git", "https://me:key@github.com/me/cue.git", "git@github.com-work:me/cue.git"] {
-            #expect(Repos.github(address)?.absoluteString == "https://github.com/me/cue", "\(address)")
+                        "https://key@github.com/me/cue.git", "https://me:key@github.com/me/cue.git", "git@github.com-work:me/cue.git", "ssh://git@ssh.github.com:443/me/cue.git", "https://www.github.com/me/cue"] {
+            #expect(Repos.web(address)?.absoluteString == "https://github.com/me/cue", "\(address)")
         }
-        for address in ["git@gitlab.com:me/cue.git", "/me/Code/cue", "../cue", "https://github.com.evil.example/me/cue", "", "https://github.com/me"] { #expect(Repos.github(address) == nil, "\(address)") }
+        let others: [(String, String, String)] = [
+            ("git@bitbucket.org:me/cue.git", "https://bitbucket.org/me/cue", "Bitbucket"), ("https://me@bitbucket.org/me/cue.git", "https://bitbucket.org/me/cue", "Bitbucket"),
+            ("git@gitlab.com:team/apps/cue.git", "https://gitlab.com/team/apps/cue", "GitLab"), ("https://codeberg.org/me/cue.git", "https://codeberg.org/me/cue", "Codeberg"),
+            ("git@ssh.dev.azure.com:v3/org/project/cue", "https://dev.azure.com/org/project/_git/cue", "Azure DevOps"), ("https://org@dev.azure.com/org/project/_git/cue", "https://dev.azure.com/org/project/_git/cue", "Azure DevOps"),
+            // Servers of one's own. The port of ssh isn't that of the page.
+            ("git@git.acme.dev:me/cue.git", "https://git.acme.dev/me/cue", "git.acme.dev"), ("ssh://git@git.acme.dev:2222/me/cue.git", "https://git.acme.dev/me/cue", "git.acme.dev"),
+            ("https://me:key@git.acme.dev:8443/me/cue.git", "https://git.acme.dev:8443/me/cue", "git.acme.dev"), ("http://git.acme.dev/me/cue", "http://git.acme.dev/me/cue", "git.acme.dev"),
+            ("https://code.acme.dev/scm/app/cue.git", "https://code.acme.dev/projects/app/repos/cue", "code.acme.dev"), ("ssh://git@code.acme.dev:7999/app/cue.git", "https://code.acme.dev/projects/app/repos/cue", "code.acme.dev"),
+            // One that only looks like GitHub goes by its real name.
+            ("https://github.com.evil.example/me/cue", "https://github.com.evil.example/me/cue", "github.com.evil.example"),
+        ]
+        for (address, page, host) in others {
+            let url = Repos.web(address)
+            #expect(url?.absoluteString == page && url.map(Repos.host) == host, "\(address)")
+        }
+        // Folders, names only this Mac's ssh knows, and what isn't a repo's page.
+        for address in ["/me/Code/cue", "../cue", "backup.old/me/cue", "file:///me/Code/cue", "git@work:me/cue.git", "javascript://a.b/me/cue", "", "https://github.com/me", "https://github.com", "https://"] {
+            #expect(Repos.web(address) == nil, "\(address)")
+        }
     }
 
     // MARK: The list
@@ -120,8 +145,8 @@ import Testing
     @Test func aRepoOpensWithTheChosenTool() {
         setUp()
         let open: [(Key, Mods, Int, String)] = [
-            (.enter, [], 0, "VS Code /me/Code/cue"), (.enter, [], 1, "terminal /me/Code/cue"), (.enter, [], 2, "browse https://github.com/me/cue"), (.enter, [], 3, "reveal /me/Code/cue"),
-            (.enter, [], 9, "reveal /me/Code/cue"), (.enter, .opt, 0, "terminal /me/Code/cue"), (.enter, .shift, 0, "browse https://github.com/me/cue"), (.enter, .cmd, 0, "reveal /me/Code/cue"),
+            (.enter, [], 0, "VS Code /me/Code/cue"), (.enter, [], 1, "Terminal /me/Code/cue"), (.enter, [], 2, "browse https://github.com/me/cue"), (.enter, [], 3, "reveal /me/Code/cue"),
+            (.enter, [], 9, "reveal /me/Code/cue"), (.enter, .opt, 0, "Terminal /me/Code/cue"), (.enter, .shift, 0, "browse https://github.com/me/cue"), (.enter, .cmd, 0, "reveal /me/Code/cue"),
             (.char("c"), [.cmd, .shift], 0, "copy /me/Code/cue"),
         ]
         for (key, mods, right, asked) in open {
@@ -148,13 +173,13 @@ import Testing
         b.type("dot")
         #expect(s.tools == [.editor, .terminal, .finder])
         b.press(.enter, .shift)
-        #expect(s.shown && s.saying == ("dotfiles isn't on GitHub.", true))
-        b.mac.editors = []
+        #expect(s.shown && s.saying == ("Cue found no web page for dotfiles.", true))
+        b.mac.openers = ["Terminal"]
         b.reopen()
         enter()
-        #expect(s.tools == [.terminal, .github, .finder] && s.actions.first == .terminal)
+        #expect(s.tools == [.terminal, .web, .finder] && s.actions.first == .terminal)
         b.press(.enter)
-        #expect(b.mac.asked.last == "terminal /me/Code/clients/calendar-sync")
+        #expect(b.mac.asked.last == "Terminal /me/Code/clients/calendar-sync")
     }
 
     @Test func theNameOfARepoFindsItFromTheStart() {
@@ -177,7 +202,7 @@ import Testing
         enter()
         b.type("cal")
         b.press(.char("k"), .cmd)
-        #expect(s.actions == [.open, .terminal, .github, .reveal, .copyPath, .alias, .hide] && s.title(.open, s.target!) == "Open in VS Code")
+        #expect(s.actions == [.open, .terminal, .web, .reveal, .copyPath, .alias, .hide] && s.title(.open, s.target!) == "Open in VS Code")
         b.press(.escape)
         b.choose(.alias)
         #expect(s.aboutAlias == "Alias for calendar-sync")
@@ -212,7 +237,7 @@ import Testing
         setUp()
         enter()
         b.press(.down)
-        b.files.put("/me/Code/another/.git")
+        b.files.put("/me/Code/another/.git/HEAD")
         answer()
         #expect(b.names.first == "another" && b.name(s.selected) == "cue")
         // The answer for a folder from before.
@@ -245,24 +270,103 @@ import Testing
         s.send(.typed("git"))
         #expect(s.settings == [.repos] && s.value(.repos) == "4 repos")
         b.press(.enter)
-        #expect(s.page == .setup && s.settings == [.folder, .editor, .reposKeys, .forget] && s.value(.folder) == "~/Code" && s.options(.editor) == ["VS Code", "Xcode"])
+        #expect(s.page == .setup && s.settings == [.folder, .editor, .terminal, .reposKeys, .forget] && s.value(.folder) == "~/Code" && s.note(.folder) == "4 repos. 3 other folders are left out")
         b.press(.enter)
         s.send(.choseFolder("/me/Code"))
         #expect(s.page == .setup)
         answer()
         b.press(.down)
-        b.press(.right)
-        #expect(s.editor == .xcode && b.saved.editor == .xcode)
-        // One that is gone from this Mac gives way to one that is there.
-        b.mac.editors = [.code]
-        s.findRepos()
-        #expect(s.editor == .code)
+        b.press(.down)
         b.press(.down)
         b.press(.down)
         b.press(.enter)
         #expect(s.page == .settings && s.settings[s.chosen] == .repos && s.value(.repos) == "Off" && b.saved.folder == nil)
         b.press(.escape)
         #expect(s.page == .search && !b.names.contains("Repos"))
+    }
+
+    let rider = Opener("Rider", "com.jetbrains.rider")
+    /// To the list of terminals, as a user gets there.
+    func openTerminals() {
+        b.press(.char(","), .cmd)
+        s.send(.openSetup)
+        while s.settings[s.chosen] != .terminal { b.press(.down) }
+        b.press(.enter)
+    }
+
+    @Test func theEditorAndTheTerminalArePickedFromAList() {
+        setUp()
+        openTerminals()
+        #expect(s.page == .pick && s.settings.map(s.title) == ["Warp", "Terminal", "Another app…"] && s.title(s.settings[s.chosen]) == "Terminal" && s.value(s.settings[s.chosen]) == "✓")
+        b.press(.up)
+        #expect(s.verb(s.settings[s.chosen]) == "Choose")
+        b.press(.enter)
+        #expect(s.page == .setup && s.settings[s.chosen] == .terminal && s.value(.terminal) == "Warp" && b.saved.terminal?.name == "Warp")
+        // The same for the editor. Esc keeps what it was.
+        b.press(.up)
+        b.press(.enter)
+        #expect(s.settings.map(s.title) == ["VS Code", "Xcode", "Another app…"])
+        b.press(.escape)
+        #expect(s.page == .setup && s.settings[s.chosen] == .editor && s.value(.editor) == "VS Code")
+        b.press(.enter)
+        s.send(.typed("xc"))
+        #expect(s.settings.map(s.title) == ["Xcode", "Another app…"])
+        b.press(.enter)
+        b.reopen()
+        enter()
+        b.type("cue")
+        #expect(s.title(.open, s.target!) == "Open in Xcode" && s.title(.terminal, s.target!) == "Open in Warp" && s.title(.web, s.target!) == "Open on GitHub")
+        b.press(.enter, .opt)
+        #expect(b.mac.asked.last == "Warp /me/Code/cue")
+        // One that is gone from this Mac gives way to one that is there, and is used again once it is back.
+        b.mac.openers = ["VS Code", "Terminal"]
+        b.reopen()
+        #expect(s.editor?.name == "VS Code" && s.terminal == .terminal)
+        b.mac.openers = ["Xcode", "Warp", "VS Code", "Terminal"]
+        b.reopen()
+        #expect(s.editor?.name == "Xcode" && s.terminal.name == "Warp")
+    }
+
+    @Test func anyOtherAppCanBeChosen() {
+        setUp()
+        openTerminals()
+        b.press(.down)
+        b.press(.enter)
+        #expect(!s.shown && b.mac.asked.last == "choose terminal")
+        s.send(.choseApp(nil))
+        #expect(s.shown && s.page == .pick && s.settings[s.chosen] == .another && s.terminal == .terminal)
+        b.press(.enter)
+        s.send(.choseApp(rider))
+        #expect(s.page == .setup && s.settings[s.chosen] == .terminal && s.terminal == rider && b.saved.terminal == rider)
+        // It is in the list from then on, and Esc leads back a page at a time.
+        b.press(.enter)
+        #expect(s.settings.map(s.title) == ["Warp", "Terminal", "Rider", "Another app…"] && s.settings[s.chosen] == .app(rider))
+        for page in [Page.setup, .settings, .search] { b.press(.escape); #expect(s.page == page) }
+        // One that Cue knows goes by the name it has here.
+        openTerminals()
+        s.send(.askApp)
+        s.send(.choseApp(Opener("Warp 2", "dev.warp.Warp-Stable")))
+        #expect(s.terminal.name == "Warp")
+    }
+
+    @Test func aRepoOpensWhereverItIsOnTheWeb() {
+        b.files.files["/me/Code/notes-api/.git/config"] = Data("[remote \"origin\"]\n\turl = git@bitbucket.org:me/notes-api.git\n".utf8)
+        setUp()
+        enter()
+        b.type("notes")
+        #expect(s.word(.web) == "Bitbucket" && s.title(.web, s.target!) == "Open on Bitbucket")
+        b.press(.enter, .shift)
+        #expect(b.mac.asked.last == "browse https://bitbucket.org/me/notes-api")
+    }
+
+    /// Up to 0.3.1 the editor was saved by its name alone.
+    @Test func theEditorFromBeforeIsKept() {
+        let path = "\(CueTests.folder)/settings.json"
+        #expect(b.saved.save(home: "/me", files: b.files))
+        b.files.files[path] = Data(b.files.text(path)!.replacingOccurrences(of: "{\"aliases\"", with: "{\"editor\":\"Xcode\",\"aliases\"").utf8)
+        #expect(b.saved.editor?.id == "com.apple.dt.Xcode" && b.saved.terminal == nil)
+        // It isn't written where those versions would trip over it.
+        #expect(b.saved.save(home: "/me", files: b.files) && !b.files.text(path)!.contains("\"editor\"") && b.saved.editor?.name == "Xcode")
     }
 
     @Test func aFolderThatCannotBeReadIsSaidToBe() {

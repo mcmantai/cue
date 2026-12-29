@@ -182,8 +182,16 @@ final class SettingLines: Lines {
             draw(l, s.title(it), part: s.part(it), on: on)
             if setting != it {
                 setting = it
-                icon.image = NSImage(systemSymbolName: Self.symbol(it), accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
+                if case .app(let app) = it {
+                    icon.image = whereIs(app).map { CueApp.icon(of: $0.path) }
+                    icon.imageScaling = .scaleProportionallyUpOrDown
+                } else {
+                    icon.image = NSImage(systemSymbolName: Self.symbol(it), accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
+                    icon.imageScaling = .scaleProportionallyDown
+                }
             }
+            // An app's icon has a tile of its own.
+            if case .app = it { tile.isHidden = true } else { tile.isHidden = false }
             tile.fill = l.fill
             icon.contentTintColor = l.text
             let options = on ? s.options(it) : [], said = on ? s.note(it) : "", does = on ? s.verb(it) : ""
@@ -202,7 +210,7 @@ final class SettingLines: Lines {
             verb.isHidden = does.isEmpty
             verb.draw(l, "\(does) ↩")
             verb.hover = nil
-            setAccessibilityLabel([s.title(it), now].filter { !$0.isEmpty }.joined(separator: ", "))
+            setAccessibilityLabel([s.title(it), now == "✓" ? "chosen" : now].filter { !$0.isEmpty }.joined(separator: ", "))
         }
 
         private static func symbol(_ s: Setting) -> String {
@@ -214,6 +222,10 @@ final class SettingLines: Lines {
             case .yours: "star"
             case .repos, .folder: "folder"
             case .editor: "chevron.left.forwardslash.chevron.right"
+            case .terminal: "terminal"
+            case .another: "plus"
+            // Those have their icon.
+            case .app: "app"
             case .updates: "arrow.down.circle"
             case .notes: "doc.text"
             case .quit, .forget: "power"
