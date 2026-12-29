@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Foundation
 import Testing
 @testable import CueApp
@@ -24,7 +25,7 @@ import Testing
         b.reopen()
         answer()
     }
-    func enter() { b.type("proj"); b.press(.enter) }
+    func enter() { b.type("repos"); b.press(.enter) }
 
     // MARK: Finding them
 
@@ -71,11 +72,25 @@ import Testing
 
     // MARK: The list
 
-    @Test func reposIsFoundByBothItsNames() {
-        for text in ["rep", "repos", "proj"] {
+    @Test func reposIsFoundByItsNameAndByAnAliasOfTheUsersOwn() {
+        setUp()
+        for text in ["rep", "Repos"] {
             s.send(.typed(text))
             #expect(b.names.first == "Repos", "\(text)")
         }
+        for text in ["proj", "projects"] {
+            s.send(.typed(text))
+            #expect(!b.names.contains("Repos"), "\(text)")
+        }
+        s.send(.typed("repos"))
+        b.choose(.alias)
+        b.type("w")
+        b.press(.enter)
+        b.reopen()
+        b.type("w")
+        #expect(b.names.first == "Repos")
+        b.press(.enter)
+        #expect(s.inside)
     }
 
     @Test func reposOpensAListAndEscapeGoesBackToWhereItWas() {
@@ -88,7 +103,7 @@ import Testing
         b.press(.escape)
         #expect(s.inside && s.found.count == 4)
         b.press(.escape)
-        #expect(!s.inside && s.shown && s.query == "proj" && b.names == ["Repos"])
+        #expect(!s.inside && s.shown && s.query == "repos" && b.names == ["Repos"])
         // Far down the list it is still selected.
         b.clear()
         while b.name(s.selected) != "Repos" { b.press(.down) }
@@ -180,7 +195,7 @@ import Testing
 
     @Test func reposIsAnAppThatIsOnlyInCue() {
         setUp()
-        b.type("proj")
+        b.type("rep")
         b.press(.char("k"), .cmd)
         #expect(s.actions == [.open, .favorite, .alias, .hide] && s.menuHeight == Launcher.menuPad * 2 + Launcher.menuItem * 4 + Launcher.menuGap)
         b.press(.escape)
@@ -209,7 +224,7 @@ import Testing
 
     @Test func theFirstTimeItAsksForAFolderAndGoesOnToTheRepos() {
         enter()
-        #expect(s.page == .setup && s.settings == [.folder])
+        #expect(s.page == .setup && s.settings == [.folder, .reposKeys])
         b.press(.enter)
         // Out of the way of the window that asks.
         #expect(!s.shown && b.mac.asked.last == "choose ")
@@ -230,7 +245,7 @@ import Testing
         s.send(.typed("git"))
         #expect(s.settings == [.repos] && s.value(.repos) == "4 repos")
         b.press(.enter)
-        #expect(s.page == .setup && s.settings == [.folder, .editor, .forget] && s.value(.folder) == "~/Code" && s.options(.editor) == ["VS Code", "Xcode"])
+        #expect(s.page == .setup && s.settings == [.folder, .editor, .reposKeys, .forget] && s.value(.folder) == "~/Code" && s.options(.editor) == ["VS Code", "Xcode"])
         b.press(.enter)
         s.send(.choseFolder("/me/Code"))
         #expect(s.page == .setup)
@@ -242,6 +257,7 @@ import Testing
         b.mac.editors = [.code]
         s.findRepos()
         #expect(s.editor == .code)
+        b.press(.down)
         b.press(.down)
         b.press(.enter)
         #expect(s.page == .settings && s.settings[s.chosen] == .repos && s.value(.repos) == "Off" && b.saved.folder == nil)
@@ -260,6 +276,138 @@ import Testing
         #expect(s.inside && !s.menu)
         s.send(.openSetup)
         #expect(s.saying.bad && s.saying.text.contains("couldn't read"))
+    }
+
+    // MARK: Its shortcut
+
+    let keys = Hotkey(code: 15, mods: [.opt, .cmd])
+    func openSetup() {
+        b.press(.char(","), .cmd)
+        s.send(.openSetup)
+        while s.settings[s.chosen] != .reposKeys { b.press(.down) }
+    }
+    func record(_ h: Hotkey) { b.press(.enter); s.send(.recorded(h)) }
+
+    @Test func theShortcutOpensCueInReposAndPutsItAway() {
+        setUp()
+        openSetup()
+        #expect(s.value(.reposKeys) == "None" && s.verb(.reposKeys) == "Set")
+        b.press(.enter)
+        // Neither works while keys are recorded, and only this line says so.
+        #expect(s.recording && b.mac.bound == nil && s.value(.reposKeys) == "Press keys…" && s.value(.shortcut) == "⌥ Space")
+        s.send(.recorded(keys))
+        #expect(!s.recording && b.mac.reposBound == keys && b.mac.bound == Hotkey() && b.saved.reposHotkey == keys && s.value(.reposKeys) == "⌥ ⌘ K")
+        // From the settings, from out of sight, and from a search.
+        s.send(.toggleRepos)
+        #expect(s.inside && s.page == .search && s.found.count == 4)
+        s.send(.toggleRepos)
+        #expect(!s.shown)
+        s.send(.toggleRepos)
+        #expect(s.shown && s.inside && s.query.isEmpty)
+        b.press(.escape)
+        #expect(s.shown && !s.inside)
+        b.type("saf")
+        s.send(.toggleRepos)
+        #expect(s.inside && s.query.isEmpty)
+        b.press(.escape)
+        #expect(s.query == "saf" && b.names == ["Safari"])
+        // The one of Cue still opens the apps.
+        b.reopen()
+        #expect(!s.inside)
+        // After a restart it is there again.
+        let mac = FakeMac()
+        Launcher(home: "/me", version: "0.0.7", dev: false, mac: mac, files: b.files).start(atLogin: true)
+        #expect(mac.reposBound == keys)
+    }
+
+    @Test func aShortcutNeedsAFolderFirst() {
+        for way in ["the list", "the settings"] {
+            if way == "the list" { enter(); b.press(.down) } else { b.reopen(); openSetup() }
+            #expect(s.settings[s.chosen] == .reposKeys && s.value(.reposKeys) == "Needs a folder" && s.verb(.reposKeys) == "Choose folder")
+            b.press(.enter)
+            #expect(!s.recording && !s.shown && b.mac.asked.last == "choose ")
+            // No folder, no shortcut.
+            s.send(.recorded(keys))
+            s.send(.choseFolder(nil))
+            #expect(s.shown && s.page == .setup && s.settings[s.chosen] == .reposKeys && !s.recording && s.prefs.reposHotkey == nil)
+            b.press(.enter)
+            s.send(.choseFolder("/me/Code"))
+            #expect(s.page == .setup && s.recording && s.settings[s.chosen] == .reposKeys, "\(way)")
+            s.send(.recorded(keys))
+            #expect(b.mac.reposBound == keys)
+            // Turning Repos off takes the shortcut along.
+            s.send(.forgetFolder)
+            #expect(b.mac.reposBound == nil && b.saved.reposHotkey == nil && s.reposKeys.isEmpty)
+            s.setHidden(App.repos.path, false)
+            b.reopen()
+        }
+        // One without a folder in the settings file does nothing.
+        s.prefs.reposHotkey = keys
+        b.reopen()
+        #expect(b.mac.reposBound == nil)
+        // Choosing only a folder goes on to the repos, as before.
+        enter()
+        b.press(.enter)
+        s.send(.choseFolder("/me/Code"))
+        #expect(s.inside && !s.recording)
+    }
+
+    @Test func aShortcutThatIsInUseIsNotTaken() {
+        setUp()
+        openSetup()
+        record(Hotkey())
+        #expect(s.saying == ("That shortcut already opens Cue. Pick a different one.", true) && s.prefs.reposHotkey == nil && b.mac.bound == Hotkey())
+        record(Hotkey(code: 49, mods: .cmd))
+        #expect(s.saying.text.hasPrefix("macOS already uses") && s.prefs.reposHotkey == nil)
+        record(Hotkey(code: 6, mods: [.ctrl, .opt]))
+        #expect(s.saying.text.hasPrefix("Another app") && s.prefs.reposHotkey == nil && b.mac.reposBound == nil)
+        record(keys)
+        #expect(s.saying.text.isEmpty && b.mac.reposBound == keys)
+        // The old one stays when the new one is refused, or with Esc.
+        record(Hotkey(code: 6, mods: [.ctrl, .opt]))
+        #expect(s.page == .setup && s.prefs.reposHotkey == keys && b.mac.reposBound == keys)
+        b.press(.enter)
+        s.send(.recordCancelled)
+        #expect(b.mac.reposBound == keys)
+        // Neither can Cue's own be this one.
+        s.send(.back)
+        s.send(.record)
+        s.send(.recorded(keys))
+        #expect(s.saying.text.hasPrefix("That shortcut already opens Repos") && b.mac.bound == Hotkey())
+        // Delete takes it away, though not Cue's own.
+        s.send(.record)
+        s.send(.recorded(.delete))
+        #expect(s.recording && s.prefs.hotkey == Hotkey())
+        s.send(.recordCancelled)
+        openSetup()
+        record(.delete)
+        #expect(!s.recording && b.mac.reposBound == nil && b.saved.reposHotkey == nil && s.value(.reposKeys) == "None")
+    }
+
+    @Test func aSavedShortcutThatIsRefusedIsOnlySaidWhereItCanBeChanged() {
+        setUp()
+        s.prefs.reposHotkey = Hotkey(code: 6, mods: [.ctrl, .opt])
+        b.reopen()
+        #expect(s.page == .search && s.saying.text.isEmpty && b.mac.bound == Hotkey())
+        openSetup()
+        #expect(s.saying.text.hasPrefix("Another app"))
+        record(keys)
+        #expect(s.saying.text.isEmpty && b.mac.reposBound == keys)
+    }
+
+    /// As macOS tells about them. Each only answers to its own.
+    @Test func theTwoShortcutsAreToldApart() {
+        var heard: [Opens] = []
+        let all = [Opens.cue, .repos].map { o in Shortcut(o) { heard.append(o) } }
+        for o in [Opens.cue, .repos, .cue] {
+            var event: EventRef?, id = EventHotKeyID(signature: 0x43756521, id: o.rawValue)
+            CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event)
+            SetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size, &id)
+            #expect(SendEventToEventTarget(event, GetApplicationEventTarget()) == noErr)
+        }
+        #expect(heard == [.cue, .repos, .cue])
+        // The handlers stay as long as Cue does.
+        all.forEach { _ = Unmanaged.passRetained($0) }
     }
 
     @Test func reposHasAnIconWithAColour() {

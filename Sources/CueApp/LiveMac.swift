@@ -21,7 +21,8 @@ nonisolated struct Disk: Files {
 final class LiveMac: Mac {
     var send: (Message) -> Void = { _ in }
     private lazy var updater = Updater { [unowned self] in send($0) }
-    private lazy var shortcut = Shortcut { [unowned self] in send(.toggle) }
+    private lazy var shortcut = Shortcut(.cue) { [unowned self] in send(.toggle) }
+    private lazy var reposShortcut = Shortcut(.repos) { [unowned self] in send(.toggleRepos) }
 
     var systemDark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
     var opaque: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
@@ -213,7 +214,7 @@ final class LiveMac: Mac {
 
     // MARK: The shortcut
 
-    func bind(_ hotkey: Hotkey?) -> Bool { shortcut.bind(hotkey) }
+    func bind(_ hotkey: Hotkey?, for opens: Opens) -> Bool { (opens == .cue ? shortcut : reposShortcut).bind(hotkey) }
     func taken(_ hotkey: Hotkey) -> Bool { Shortcut.taken(hotkey) }
     func keyText(_ code: UInt32) -> String { Shortcut.text(code) }
 

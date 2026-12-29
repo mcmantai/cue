@@ -21,8 +21,8 @@ public struct Repo: Equatable, Sendable {
 
 extension App {
     /// Repos, which is listed as an app and has this for a path. It opens a list of its own.
-    /// It is also found by "Projects", which some call them. The path is only a name for it in the settings file.
-    public static let repos = App(name: "Repos", path: "cue:projects", file: "Projects")
+    /// The path is only a name for it in the settings file.
+    public static let repos = App(name: "Repos", path: "cue:projects")
     public var isRepos: Bool { path == Self.repos.path }
 }
 
@@ -221,17 +221,20 @@ extension Launcher {
 
     // MARK: Setting it up
 
-    /// Cue goes out of the way of the window that asks, and comes back with the answer.
-    func askFolder() {
+    /// Cue goes out of the way of the window that asks, and comes back with the answer. `thenKeys` when the folder
+    /// is asked for on the way to a shortcut.
+    func askFolder(thenKeys: Bool = false) {
         asking = trail
+        keysNext = thenKeys
         hide()
         mac.chooseFolder(prefs.folder)
     }
 
     /// The user chose a folder, or none.
     func choseFolder(_ path: String?) {
-        let trail = asking ?? [.search]
+        let trail = asking ?? [.search], keys = keysNext
         asking = nil
+        keysNext = false
         if !shown { show() }
         if let path {
             prefs.folder = path
@@ -244,18 +247,29 @@ extension Launcher {
             findRepos()
         }
         // From the list, choosing a folder is on the way to the repos in it.
-        if path != nil && !trail.contains(.settings) {
+        if path != nil && !keys && !trail.contains(.settings) {
             if page == .search { select(App.repos.path); enter() }
             return
         }
         go(.setup, by: trail)
-        choice = .folder
+        choice = keys ? .reposKeys : .folder
+        // The keys are only asked for once there is a folder.
+        if keys && path != nil { record(.repos) }
     }
 
-    /// Forgets the folder and takes Repos out of the list. What is in the folder stays as it is.
+    /// The shortcut of Repos was pressed. It opens Cue with the repos, or puts it away when they are showing.
+    func toggleRepos() {
+        if shown && inside && page == .search { hide(); return }
+        if !shown { show() } else { toSearch() }
+        if !inside { enter() }
+    }
+
+    /// Forgets the folder and the shortcut, and takes Repos out of the list. What is in the folder stays as it is.
     func forgetFolder() {
         prefs.folder = nil
         prefs.lately = nil
+        prefs.reposHotkey = nil
+        nameHotkeys()
         repos = []
         looked = false
         lost = false

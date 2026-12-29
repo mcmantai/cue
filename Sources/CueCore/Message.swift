@@ -4,8 +4,9 @@ import CoreGraphics
 public enum Page: Sendable { case search, settings, setup, update, notes, yours }
 
 public enum Message: Sendable {
-    /// The shortcut was pressed.
+    /// The shortcut was pressed, or that of Repos.
     case toggle
+    case toggleRepos
     case hide
     case typed(String)
     case step(Int)
@@ -67,6 +68,7 @@ public enum Message: Sendable {
     case theme(Theme)
     case engine(Engine)
     case record
+    case recordRepos
     case login
     case loginSettings
     case quit

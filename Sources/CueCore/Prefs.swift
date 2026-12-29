@@ -29,6 +29,8 @@ public struct Prefs: Codable, Equatable, Sendable {
     public var folder: String?
     public var editor: Editor?
     public var lately: [String]?
+    /// The shortcut that opens Cue with the repos, once there is one.
+    public var reposHotkey: Hotkey?
 
     /// What Cue starts with. Cue Dev has another shortcut, so that both can run at once.
     public init(dev: Bool = false) { if dev { hotkey.mods = [.ctrl, .opt] } }
@@ -48,6 +50,7 @@ public struct Prefs: Codable, Equatable, Sendable {
         folder = try c.decodeIfPresent(String.self, forKey: .folder)
         editor = try c.decodeIfPresent(Editor.self, forKey: .editor)
         lately = try c.decodeIfPresent([String].self, forKey: .lately)
+        reposHotkey = try c.decodeIfPresent(Hotkey.self, forKey: .reposHotkey)
     }
 
     // Named after the bundle, since another program on the Mac may well be called Cue.

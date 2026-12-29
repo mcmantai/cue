@@ -3,9 +3,9 @@ import CoreGraphics
 /// The lines of the settings, in order.
 public enum Setting: CaseIterable, Sendable { case shortcut, theme, login, web, yours, repos, updates, notes, quit
     // These are on a page of their own, which Repos opens.
-    case folder, editor, forget
+    case folder, editor, reposKeys, forget
 
-    static let setup: [Setting] = [.folder, .editor, .forget], main = allCases.filter { !setup.contains($0) }
+    static let setup: [Setting] = [.folder, .editor, .reposKeys, .forget], main = allCases.filter { !setup.contains($0) }
 }
 
 /// The settings: a list like that of the apps, of which one is selected and can be changed.
@@ -18,7 +18,7 @@ extension Launcher {
     /// The settings that match what was typed. All of them when that is nothing.
     public var settings: [Setting] {
         let q = filter.trimmed
-        let all = page != .setup ? Setting.main : prefs.folder == nil ? [.folder] : editors.isEmpty ? [.folder, .forget] : Setting.setup
+        let all = page != .setup ? Setting.main : prefs.folder == nil ? [.folder, .reposKeys] : Setting.setup.filter { $0 != .editor || !editors.isEmpty }
         if q.isEmpty { return all }
         return all.filter { s in Apps.matches(title(s), q) || Self.words(s).contains { Apps.starts($0, q) } }
     }
@@ -28,7 +28,7 @@ extension Launcher {
 
     public func title(_ s: Setting) -> String {
         switch s {
-        case .shortcut: "Shortcut"
+        case .shortcut, .reposKeys: "Shortcut"
         case .theme: "Theme"
         case .login: "Open at login"
         case .web: "Web search"
@@ -46,12 +46,12 @@ extension Launcher {
     /// What else finds it.
     private static func words(_ s: Setting) -> [String] {
         switch s {
-        case .shortcut: ["keys", "hotkey"]
+        case .shortcut, .reposKeys: ["keys", "hotkey"]
         case .theme: Theme.allCases.map(\.rawValue) + ["look", "appearance"]
         case .login: ["start"]
         case .web: Engine.allCases.filter { $0 != .off }.map(\.rawValue) + ["engine"]
         case .yours: ["favorites", "aliases", "hidden"]
-        case .repos: ["git", "repositories", "projects", "code", "folder", "editor", "developer"]
+        case .repos: ["git", "repositories", "code", "folder", "editor", "developer", "shortcut", "hotkey"]
         case .editor: Editor.allCases.map(\.rawValue)
         case .updates: ["check", "version"]
         case .notes: ["release notes", "notes", "version"]
@@ -73,7 +73,8 @@ extension Launcher {
     /// What it is set to now, in a few words.
     public func value(_ s: Setting) -> String {
         switch s {
-        case .shortcut: recording ? "Press keys…" : keys.joined(separator: " ")
+        case .shortcut: recorder == .cue ? "Press keys…" : keys.joined(separator: " ")
+        case .reposKeys: prefs.folder == nil ? "Needs a folder" : recorder == .repos ? "Press keys…" : reposKeys.isEmpty ? "None" : reposKeys.joined(separator: " ")
         case .theme: prefs.theme.rawValue
         case .login: login == .unavailable ? "Not available" : login == .needsApproval ? "Needs approval" : login == .on ? "On" : "Off"
         case .web: engine.rawValue
@@ -90,7 +91,8 @@ extension Launcher {
     /// What to know about it, said while it is selected.
     public func note(_ s: Setting) -> String {
         switch s {
-        case .shortcut: recording ? "Or Esc to keep the old one" : ""
+        case .shortcut: recorder == .cue ? "Or Esc to keep the old one" : ""
+        case .reposKeys: recorder != .repos ? "Opens Cue in Repos" : reposKeys.isEmpty ? "Or Esc for none" : "Esc keeps the old one, ⌫ removes it"
         case .login: login == .unavailable ? "Only when Cue runs as an app" : ""
         case .web: engine == .off ? "Cue only finds apps" : "When nothing else matches"
         case .yours: "Favorites, aliases and hidden apps"
@@ -131,7 +133,8 @@ extension Launcher {
     /// What Return does with it, where that isn't choosing the next option.
     public func verb(_ s: Setting) -> String {
         switch s {
-        case .shortcut: recording ? "" : "Change"
+        case .shortcut: recorder == .cue ? "" : "Change"
+        case .reposKeys: prefs.folder == nil ? "Choose folder" : recorder == .repos ? "" : reposKeys.isEmpty ? "Set" : "Change"
         case .login: login == .needsApproval ? "Open Login Items" : ""
         case .yours: "Show"
         case .repos: prefs.folder == nil ? "Set up" : "Show"
@@ -170,10 +173,11 @@ extension Launcher {
         guard settings.indices.contains(i) else { return }
         let s = settings[i]
         // The first click beside the shortcut that is being recorded only puts an end to that.
-        if recording && s != .shortcut { react(.recordCancelled); choice = s; return }
+        if recording && s != .shortcut && s != .reposKeys { react(.recordCancelled); choice = s; return }
         choice = s
         switch s {
         case .shortcut: react(.record)
+        case .reposKeys: react(.recordRepos)
         case .yours: react(.openYours)
         case .repos: react(.openSetup)
         case .folder: react(.askFolder)

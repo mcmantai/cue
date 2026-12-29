@@ -207,7 +207,7 @@ final class SettingLines: Lines {
 
         private static func symbol(_ s: Setting) -> String {
             switch s {
-            case .shortcut: "keyboard"
+            case .shortcut, .reposKeys: "keyboard"
             case .theme: "circle.lefthalf.filled"
             case .login: "rectangle.portrait.and.arrow.right"
             case .web: "globe"

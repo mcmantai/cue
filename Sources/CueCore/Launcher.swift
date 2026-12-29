@@ -35,6 +35,8 @@ import CoreGraphics
     public internal(set) var tool = 0
     /// Where the user came from to choose a folder, while they do.
     var asking: [Page]?
+    /// Whether a shortcut for Repos is what comes after that.
+    var keysNext = false
     /// How far down the list is scrolled.
     public internal(set) var offset: CGFloat = 0
     /// The selected app's colour, as 0xRRGGBB. 0 when it has none, or there is no app.
@@ -71,9 +73,12 @@ import CoreGraphics
     var ownOffset: CGFloat = 0
     var kept: [String] = []
     private var systemDark = true
-    public private(set) var recording = false
-    /// The shortcut, one piece per key.
+    /// Which shortcut is being recorded, if one is.
+    private(set) var recorder: Opens?
+    public var recording: Bool { recorder != nil }
+    /// The shortcut, one piece per key, and that of Repos, if it has one.
     public private(set) var keys: [String] = []
+    public private(set) var reposKeys: [String] = []
     public private(set) var login = Login.off
     /// Something went wrong, said in the launcher or under the setting it is about.
     public internal(set) var launchProblem = ""
@@ -103,6 +108,9 @@ import CoreGraphics
     /// The shortcut macOS was last given, and the last one it accepted, to go back to.
     private var bound: Hotkey?
     private var good: Hotkey?
+    /// The same for that of Repos, and whether macOS refused the one that was saved.
+    private var reposBound: Hotkey?
+    private(set) var reposRefused = false
 
     public init(home: String, version: String, dev: Bool, mac: Mac, files: Files) {
         self.home = home
@@ -133,7 +141,7 @@ import CoreGraphics
         systemDark = mac.systemDark
         updatable = mac.updatable
         still = mac.still
-        nameHotkey()
+        nameHotkeys()
         mac.watchUpdates(prefs.updates)
         if settings { send(.openSettings) } else if !atLogin { send(.toggle) } else {
             findApps()
@@ -150,6 +158,7 @@ import CoreGraphics
     private func settle() {
         // The settings say what went wrong, and are the way in while there is no shortcut.
         if !bind() { react(.openSettings) }
+        bindRepos()
         if shown { accent = page == .yours ? ownApp.map { mac.iconColor(apps[$0].path) } ?? 0 : repo(selected)?.color ?? target.map { mac.iconColor($0.path) } ?? 0 }
         changed()
     }
@@ -159,6 +168,7 @@ import CoreGraphics
     func react(_ message: Message) {
         switch message {
         case .toggle: if shown { hide() } else { show() }
+        case .toggleRepos: toggleRepos()
         case .hide: hide()
         case .typed(let text):
             note = ""
@@ -270,9 +280,8 @@ import CoreGraphics
 
         case .theme(let t): prefs.theme = t; save()
         case .engine(let e): prefs.engine = e; save()
-        case .record:
-            hotkeyProblem = ""
-            recording.toggle()
+        case .record: record(.cue)
+        case .recordRepos: if prefs.folder == nil { askFolder(thenKeys: true) } else { record(.repos) }
         case .login:
             // While it waits for approval it is registered, so pressing it again takes it back.
             let done = mac.setLogin(login == .off)
@@ -284,7 +293,7 @@ import CoreGraphics
         case .themeChanged: systemDark = mac.systemDark
         case .reopen: if !shown { show() }
         case .recorded(let h): recorded(h)
-        case .recordCancelled: recording = false; hotkeyProblem = ""
+        case .recordCancelled: recorder = nil; hotkeyProblem = ""
         case .openFailed:
             let why = launchProblem
             show()
@@ -301,10 +310,8 @@ import CoreGraphics
 
     /// Puts Cue away. It comes back to the search, whatever was showing.
     func hide() {
-        tidy()
+        toSearch()
         inside = false
-        page = .search
-        trail = []
         shown = false
         hadFocus = false
         holding = false
@@ -356,9 +363,16 @@ import CoreGraphics
         if setup && page == .settings { choice = .repos }
     }
 
+    /// Straight to the search, from whichever page.
+    func toSearch() {
+        tidy()
+        page = .search
+        trail = []
+    }
+
     /// Ends what was going on in a page.
     private func tidy() {
-        recording = false
+        recorder = nil
         stopNaming()
         filter = ""
         menu = false
@@ -383,24 +397,68 @@ import CoreGraphics
         saveProblem = prefs.save(home: home, dev: dev, files: files) ? "" : "Couldn't save your settings. Check that there is space on this disk."
     }
 
-    // MARK: The shortcut
+    // MARK: The shortcuts
 
-    /// What to call the shortcut on this keyboard.
-    private func nameHotkey() { keys = prefs.hotkey.pieces(typed: mac.keyText(prefs.hotkey.code)) }
+    /// What to call the shortcuts on this keyboard.
+    func nameHotkeys() {
+        keys = prefs.hotkey.pieces(typed: mac.keyText(prefs.hotkey.code))
+        reposKeys = prefs.reposHotkey.map { $0.pieces(typed: mac.keyText($0.code)) } ?? []
+    }
+
+    /// Starts recording a shortcut, or stops.
+    func record(_ which: Opens) {
+        hotkeyProblem = ""
+        recorder = recorder == which ? nil : which
+    }
 
     private func recorded(_ h: Hotkey) {
-        guard recording else { return }
+        guard let which = recorder else { return }
+        // Cue itself always has one.
+        if which == .repos && h == .delete {
+            recorder = nil
+            keepRepos(nil)
+            return
+        }
         guard h.usable else { hotkeyProblem = "Hold ⌘, ⌥ or ⌃ with a key."; return }
-        recording = false
+        recorder = nil
+        if h == (which == .cue ? prefs.reposHotkey : prefs.hotkey) {
+            hotkeyProblem = which == .cue ? "That shortcut already opens Repos. Pick a different one." : "That shortcut already opens Cue. Pick a different one."
+            return
+        }
         if mac.taken(h) {
             hotkeyProblem = "macOS already uses that shortcut. Pick another, or turn it off in System Settings › Keyboard."
             return
         }
         hotkeyProblem = ""
+        if which == .repos {
+            // Tried at once, so that one that is refused never takes the place of the old one.
+            if mac.bind(h, for: .repos) { reposBound = h; keepRepos(h) } else { hotkeyProblem = Self.used }
+            return
+        }
         prefs.hotkey = h
-        nameHotkey()
+        nameHotkeys()
         save()
     }
+
+    private func keepRepos(_ h: Hotkey?) {
+        hotkeyProblem = ""
+        prefs.reposHotkey = h
+        reposRefused = false
+        nameHotkeys()
+        save()
+    }
+
+    /// The same as `bind` for that of Repos, which there only is with a folder. Cue still has its own when macOS refuses
+    /// this one, so that is only said where it can be changed.
+    private func bindRepos() {
+        let want = recording || prefs.folder == nil ? nil : prefs.reposHotkey
+        if want == reposBound { return }
+        reposBound = want
+        let done = mac.bind(want, for: .repos)
+        if want != nil { reposRefused = !done }
+    }
+
+    static let used = "Another app is using that shortcut. Pick a different one."
 
     /// Registers the shortcut again when it changed. While a new one is being recorded there is none,
     /// so that pressing the old one records it. False when macOS refused it.
@@ -408,17 +466,17 @@ import CoreGraphics
         let want = recording ? nil : prefs.hotkey
         if want == bound { return true }
         bound = want
-        if mac.bind(want) {
+        if mac.bind(want, for: .cue) {
             if want != nil { good = want }
             return true
         }
-        hotkeyProblem = "Another app is using that shortcut. Pick a different one."
+        hotkeyProblem = Self.used
         if let old = good, old != want {
             prefs.hotkey = old
-            nameHotkey()
+            nameHotkeys()
             save()
             bound = old
-            _ = mac.bind(old)
+            _ = mac.bind(old, for: .cue)
         }
         return false
     }

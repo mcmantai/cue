@@ -93,7 +93,7 @@ When nothing matches what you typed, <kbd>Return</kbd> searches the web for it i
 
 ## Repos
 
-Repos is in the list like an app, and typing `proj` finds it too. Open it for all the Git repositories in a folder you choose, with the last ones you opened first. The first time, it asks for that folder.
+Repos is in the list like an app. Type `repos` to find it, or give it an alias of your own. Open it for all the Git repositories in a folder you choose, with the last ones you opened first. The first time, it asks for that folder.
 
 <p align="center">
   <picture>
@@ -110,6 +110,8 @@ Type to find a repo, and press <kbd>Return</kbd> to open it in your editor. Pres
 | <kbd>⇧</kbd> <kbd>Return</kbd> | Open its page on GitHub |
 | <kbd>⌘</kbd> <kbd>Return</kbd> | Show it in Finder |
 | <kbd>Esc</kbd> | Back to your apps |
+
+To open Cue straight in Repos from any app, set a shortcut under Settings › Repos. It needs a folder first, so Cue asks for one if you haven't chosen it yet.
 
 Cue looks up to three folders deep, and not inside a repository. If you type a repo's name among your apps and nothing else matches, Cue offers to look for it in Repos. Repos can be a favorite, have an alias or be hidden, as any app can.
 
@@ -139,7 +141,7 @@ Press <kbd>↑</kbd> and <kbd>↓</kbd> to choose a setting, <kbd>←</kbd> and 
 - **Open at login:** move Cue to Applications before turning this on.
 - **Web search:** Google, DuckDuckGo or Bing, or off if Cue should only find apps.
 - **Your apps:** your favorites, aliases and hidden apps.
-- **Repos:** the folder your repos are in, and the editor they open in: VS Code, Cursor, Zed, Windsurf, Sublime Text or Xcode, if you have it.
+- **Repos:** the folder your repos are in, a shortcut that opens them, and the editor they open in: VS Code, Cursor, Zed, Windsurf, Sublime Text or Xcode, if you have it.
 - **Updates:** Cue looks on GitHub once a day. When there is a new version, Cue says so beside the search field. Click that to see what's new, then update or say not now, which hides it until the next version. Nothing is installed unless you say yes.
 - **What's new:** what changed in the version you have.
 
