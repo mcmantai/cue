@@ -185,10 +185,11 @@ final class Window: NSObject, NSWindowDelegate {
             panel.setFrame(frame, display: false)
             panel.contentView?.layoutSubtreeIfNeeded()
         }
+        wash.isHidden = !s.glows
         wash.draw(glide)
         if s.listed, let area = search.area {
             band.frame = area
-            band.fade([.settings, .setup, .pick].contains(s.page) ? (false, false) : s.more)
+            band.fade([.settings, .appearance, .setup, .pick].contains(s.page) ? (false, false) : s.more)
         }
         band.draw(glide, plain.selected.blended(withFraction: glow, of: look.selected) ?? look.selected)
         var tail = plain
@@ -255,7 +256,7 @@ final class Window: NSObject, NSWindowDelegate {
     private func make(_ page: Page) -> PageView {
         let view: PageView = switch page {
         case .update: UpdatePage(launcher)
-        case .notes, .search, .settings, .setup, .pick, .yours: NotesPage(launcher)
+        case .notes, .search, .settings, .appearance, .setup, .pick, .yours: NotesPage(launcher)
         }
         pages[page] = view
         return view

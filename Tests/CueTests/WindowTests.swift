@@ -198,7 +198,19 @@ import Testing
         }
         // They are only there on the setting that is selected.
         key(125)
+        key(36)
+        #expect(s.page == .appearance)
         for t in Theme.allCases { press(t.rawValue); #expect(s.prefs.theme == t) }
+        key(125)
+        for c in Coloring.allCases { press(c.rawValue); #expect(s.coloring == c) }
+        press("One color")
+        key(125)
+        for c in Swatch.allCases { press(c.rawValue); #expect(s.swatch == c) }
+        key(125)
+        for on in [false, true] { press(on ? "On" : "Off"); #expect(s.glows == on) }
+        key(125)
+        for solid in [true, false] { press(solid ? "Solid" : "Glass"); #expect(s.opaque == solid) }
+        key(53)
         key(125)
         key(125)
         for e in Engine.allCases { press(e.rawValue); #expect(s.engine == e) }

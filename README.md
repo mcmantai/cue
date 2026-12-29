@@ -117,9 +117,9 @@ Cue lists only real Git repositories, which have a `.git` inside, and leaves out
 
 ## Good to know
 
-Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
+Pointing at an app selects it too. Cue takes on the color of the selected app's icon, unless you choose another in Appearance. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 
-The window is frosted glass, or Liquid Glass on macOS 26, so your desktop shows through. If Reduce transparency is on in System Settings, Cue stays solid.
+The window is frosted glass, or Liquid Glass on macOS 26, so your desktop shows through. You can make it solid in Appearance. If Reduce transparency is on in System Settings, Cue stays solid.
 
 Cue's own pages are found by typing too: `settings`, `new` for what's new, `your` for your apps, and `quit`.
 
@@ -130,14 +130,18 @@ Cue has no Dock icon. To quit it, type `quit` and choose Quit Cue, which is in t
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.png">
-    <img src="docs/settings-light.png" width="726" alt="Cue's settings in a list, each with what it is set to. Theme is selected and shows System, Light and Dark">
+    <img src="docs/settings-light.png" width="726" alt="Cue's settings in a list, each with what it is set to. Appearance is selected">
   </picture>
 </p>
 
-Press <kbd>↑</kbd> and <kbd>↓</kbd> to choose a setting, <kbd>←</kbd> and <kbd>→</kbd> to change it, and <kbd>Return</kbd> to do what it says on the right. Typing finds a setting, also by what it can be: `dark` finds Theme.
+Press <kbd>↑</kbd> and <kbd>↓</kbd> to choose a setting, <kbd>←</kbd> and <kbd>→</kbd> to change it, and <kbd>Return</kbd> to do what it says on the right. Typing finds a setting, also by what it can be: `dark` finds Appearance.
 
 - **Shortcut:** press <kbd>Return</kbd> or click it, then press the new keys. To use <kbd>⌘</kbd> <kbd>Space</kbd>, first turn off Spotlight's shortcut in System Settings › Keyboard › Keyboard Shortcuts.
-- **Theme:** light, dark, or the same as your Mac.
+- **Appearance:** how Cue looks, on a page of its own.
+  - **Theme:** light, dark, or the same as your Mac.
+  - **Color:** from the selected app's icon, one color of your choice, or none. Your color can be your Mac's accent color or one of eight others.
+  - **Glow:** the soft light behind the list. Without it, what is selected keeps its color.
+  - **Background:** glass, or solid.
 - **Open at login:** move Cue to Applications before turning this on.
 - **Web search:** Google, DuckDuckGo or Bing, or off if Cue should only find apps.
 - **Your apps:** your favorites, aliases and hidden apps.

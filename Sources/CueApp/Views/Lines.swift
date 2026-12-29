@@ -158,23 +158,77 @@ private final class Choices: Box {
     }
 }
 
+/// A colour to choose, with a ring around it once it is chosen.
+private final class Dot: Press {
+    private let dot = Box(radius: 9), sign = NSImageView()
+    private var on = false
+
+    init(_ s: Swatch, _ choose: @escaping () -> Void) {
+        super.init(s.rawValue, radius: 13, choose)
+        toolTip = s.rawValue
+        _ = fixed(width: 26, height: 26)
+        fill(with: dot, .init(top: 4, left: 4, bottom: 4, right: 4))
+        guard s == .mac else { return }
+        sign.image = NSImage(systemSymbolName: "desktopcomputer", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
+        sign.contentTintColor = .black
+        dot.fill(with: sign)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func updateLayer() {
+        super.updateLayer()
+        layer!.borderWidth = on ? 2 : 0
+    }
+
+    func draw(_ l: Look, _ color: NSColor, on: Bool) {
+        self.on = on
+        dot.fill = color
+        edge = on ? l.text : nil
+        hover = l.fillHover
+        needsDisplay = true
+        setAccessibilitySelected(on)
+    }
+}
+
+/// The colours side by side.
+private final class Dots: NSView {
+    private let all: [Dot]
+
+    init(_ choose: @escaping (Int) -> Void) {
+        all = Swatch.allCases.enumerated().map { n, s in Dot(s) { choose(n) } }
+        super.init(frame: .zero)
+        fill(with: row(all, gap: 4).hugging())
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func draw(_ l: Look, _ s: Launcher) {
+        for (dot, swatch) in zip(all, Swatch.allCases) { dot.draw(l, shown(swatch, s), on: swatch == s.swatch) }
+    }
+}
+
+/// A colour as it is where Cue has it.
+private func shown(_ swatch: Swatch, _ s: Launcher) -> NSColor { Shade.glowing(s.hex(swatch), dark: s.dark).color }
+
 final class SettingLines: Lines {
     private final class Row: Line {
         private let tile = Box(radius: 8), icon = NSImageView(), note = label(13), value = label(14)
         private let verb: Button
         private var choices: Choices?
+        private var dots: Dots?
+        /// The colour beside its name.
+        private let drop = Box(radius: 7)
         private var setting: Setting?
 
         override init(_ s: Launcher) {
             verb = Button(pad: 0, radius: 6) {}
             super.init(s)
             verb.act = { [unowned self] in s.send(.press(index)) }
-            for v in [tile, icon, note, value, verb] { addSubview(v) }
+            for v in [tile, icon, note, value, drop, verb] { addSubview(v) }
         }
         required init?(coder: NSCoder) { fatalError() }
 
         /// Where there are options, those are to be clicked.
-        override func clicked() { if choices == nil { launcher.send(.press(index)) } }
+        override func clicked() { if choices == nil && dots == nil { launcher.send(.press(index)) } }
         override func accessibilityPerformPress() -> Bool { launcher.send(.press(index)); return true }
 
         func draw(_ i: Int, _ l: Look) {
@@ -194,18 +248,26 @@ final class SettingLines: Lines {
             if case .app = it { tile.isHidden = true } else { tile.isHidden = false }
             tile.fill = l.fill
             icon.contentTintColor = l.text
-            let options = on ? s.options(it) : [], said = on ? s.note(it) : "", does = on ? s.verb(it) : ""
+            let options = on && it != .swatch ? s.options(it) : [], said = on ? s.note(it) : "", does = on ? s.verb(it) : ""
             if (choices?.names ?? []) != options {
                 choices?.removeFromSuperview()
                 choices = options.isEmpty ? nil : Choices(options) { s.send(.choose($0)) }
                 if let choices { addSubview(choices) }
             }
             choices?.draw(l, s.option(it))
+            if (dots != nil) != (on && it == .swatch) {
+                dots?.removeFromSuperview()
+                dots = dots == nil ? Dots { s.send(.choose($0)) } : nil
+                if let dots { addSubview(dots) }
+            }
+            dots?.draw(l, s)
+            drop.isHidden = on || it != .swatch
+            if !drop.isHidden { drop.fill = shown(s.swatch, s) }
             note.isHidden = said.isEmpty
             note.say(said, l.soft)
             // The options say what it is, and so may the note.
             let now = s.value(it)
-            value.isHidden = now.isEmpty || !options.isEmpty || ([.yours, .repos].contains(it) && on)
+            value.isHidden = now.isEmpty || !options.isEmpty || dots != nil || ([.yours, .repos].contains(it) && on)
             value.say(now, l.soft)
             verb.isHidden = does.isEmpty
             verb.draw(l, "\(does) ↩")
@@ -216,7 +278,12 @@ final class SettingLines: Lines {
         private static func symbol(_ s: Setting) -> String {
             switch s {
             case .shortcut, .reposKeys: "keyboard"
+            case .appearance: "paintpalette"
             case .theme: "circle.lefthalf.filled"
+            case .coloring: "swatchpalette"
+            case .swatch: "drop"
+            case .glow: "sun.max"
+            case .background: "square.on.square"
             case .login: "rectangle.portrait.and.arrow.right"
             case .web: "globe"
             case .yours: "star"
@@ -236,8 +303,9 @@ final class SettingLines: Lines {
             super.layout()
             put(tile, 12, CGSize(width: 28, height: 28))
             put(icon, 12, CGSize(width: 28, height: 28))
-            let right = fromRight([verb, choices, value].compactMap { $0 }, edge: 14, gap: 12), size = name.fittingSize
+            let right = fromRight([verb, choices, dots, value].compactMap { $0 }, edge: 14, gap: 12), size = name.fittingSize
             put(name, 50, size)
+            put(drop, right - 10, CGSize(width: 14, height: 14))
             let x = 50 + size.width + 8
             put(note, x, CGSize(width: max(0, min(note.fittingSize.width, right - x)), height: note.fittingSize.height))
         }

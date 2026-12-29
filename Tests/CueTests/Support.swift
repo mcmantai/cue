@@ -8,6 +8,7 @@ import Testing
     var systemDark = true
     var opaque = false
     var still = false
+    var accent: UInt32 = 0x4c9dff
     var login = Login.off
     var updatable = true
     var bound: Hotkey?

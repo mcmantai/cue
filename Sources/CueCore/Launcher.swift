@@ -42,7 +42,7 @@ import CoreGraphics
     var keysNext = false
     /// How far down the list is scrolled.
     public internal(set) var offset: CGFloat = 0
-    /// The selected app's colour, as 0xRRGGBB. 0 when it has none, or there is no app.
+    /// The colour Cue has now, as 0xRRGGBB: the selected app's, unless the user chose another. 0 when there is none.
     public internal(set) var accent: UInt32 = 0
     /// Whether the actions are showing, which of them is selected, and whether their app is running.
     public internal(set) var menu = false
@@ -94,8 +94,9 @@ import CoreGraphics
     /// How often the launcher was shown, and whether the Q of an update still pulses since the last time.
     private var opened = 0
     private var pulsing = false
-    /// Whether macOS was asked for less transparency, which keeps the window solid.
-    public private(set) var opaque = false
+    /// Whether macOS was asked for less transparency, which keeps the window solid whatever the user chose here.
+    private(set) var reduced = false
+    public var opaque: Bool { reduced || prefs.solid == true }
     /// A version newer than this one, or "", and what it says is new.
     public internal(set) var newest = ""
     public internal(set) var notes: [Release.Part] = []
@@ -125,6 +126,12 @@ import CoreGraphics
 
     /// Where to search the web. Google, unless the user chose something else.
     public var engine: Engine { prefs.engine ?? .google }
+
+    /// How Cue looks. Coloured by the selected app, and with a glow, unless the user chose something else.
+    public var coloring: Coloring { prefs.coloring ?? .app }
+    public var swatch: Swatch { prefs.swatch ?? .mac }
+    public var glows: Bool { prefs.glow ?? true }
+    public func hex(_ s: Swatch) -> UInt32 { s.hex ?? mac.accent }
 
     public var dark: Bool {
         switch prefs.theme {
@@ -162,8 +169,16 @@ import CoreGraphics
         // The settings say what went wrong, and are the way in while there is no shortcut.
         if !bind() { react(.openSettings) }
         bindRepos()
-        if shown { accent = page == .yours ? ownApp.map { mac.iconColor(apps[$0].path) } ?? 0 : repo(selected)?.color ?? target.map { mac.iconColor($0.path) } ?? 0 }
+        if shown { accent = color }
         changed()
+    }
+
+    private var color: UInt32 {
+        switch coloring {
+        case .none: 0
+        case .one: hex(swatch)
+        case .app: page == .yours ? ownApp.map { mac.iconColor(apps[$0].path) } ?? 0 : repo(selected)?.color ?? target.map { mac.iconColor($0.path) } ?? 0
+        }
     }
 
     // MARK: Messages
@@ -182,7 +197,7 @@ import CoreGraphics
             refilter()
         case .step(let by):
             switch page {
-            case .settings, .setup, .pick: if !settings.isEmpty { choice = settings[(chosen + by + settings.count) % settings.count] }
+            case .settings, .appearance, .setup, .pick: if !settings.isEmpty { choice = settings[(chosen + by + settings.count) % settings.count] }
             case .yours: stepOwn(by)
             default: step(by)
             }
@@ -208,7 +223,7 @@ import CoreGraphics
         case .point(let i, let at):
             guard moved(at) else { return }
             switch page {
-            case .settings, .setup, .pick: if !recording && settings.indices.contains(i) { choice = settings[i] }
+            case .settings, .appearance, .setup, .pick: if !recording && settings.indices.contains(i) { choice = settings[i] }
             case .yours: if naming.isEmpty && yours.indices.contains(i) { own = apps[yours[i].app].path }
             default: if !menu && found.indices.contains(i) { selected = i }
             }
@@ -235,6 +250,9 @@ import CoreGraphics
             choice = .shortcut
         case .back: back()
         case .openUpdate: go(.update)
+        case .openAppearance:
+            go(.appearance)
+            choice = .theme
         case .openSetup:
             go(.setup)
             choice = .folder
@@ -285,6 +303,10 @@ import CoreGraphics
         case .rest(let time): if time == opened { pulsing = false }
 
         case .theme(let t): prefs.theme = t; save()
+        case .coloring(let c): prefs.coloring = c; save()
+        case .swatch(let c): prefs.swatch = c; save()
+        case .glow(let on): prefs.glow = on; save()
+        case .solid(let on): prefs.solid = on; save()
         case .engine(let e): prefs.engine = e; save()
         case .record: record(.cue)
         case .recordRepos: if prefs.folder == nil { askFolder(thenKeys: true) } else { record(.repos) }
@@ -331,7 +353,7 @@ import CoreGraphics
     }
 
     func show() {
-        opaque = mac.opaque
+        reduced = mac.opaque
         still = mac.still
         findApps()
         findRepos()
@@ -361,11 +383,12 @@ import CoreGraphics
     /// To the page this one was opened from.
     private func back() {
         if page == .search { if inside { leave() }; return }
-        let changed = page == .yours, setup = page == .setup, picked = page == .pick
+        let changed = page == .yours, looks = page == .appearance, setup = page == .setup, picked = page == .pick
         tidy()
         page = trail.popLast() ?? .search
         // The list may not be what it was.
         if changed { refresh() }
+        if looks && page == .settings { choice = .appearance }
         if setup && page == .settings { choice = .repos }
         if picked && page == .setup { choice = picking.line }
     }

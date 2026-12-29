@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// What the window is showing.
-public enum Page: Sendable { case search, settings, setup, pick, update, notes, yours }
+public enum Page: Sendable { case search, settings, appearance, setup, pick, update, notes, yours }
 
 public enum Message: Sendable {
     /// The shortcut was pressed, or that of Repos.
@@ -54,6 +54,8 @@ public enum Message: Sendable {
     case openNotes
     /// To the favorites, aliases and hidden apps.
     case openYours
+    /// To how Cue looks.
+    case openAppearance
     /// To the folder of the repos and the apps they open in.
     case openSetup
     case askFolder
@@ -69,6 +71,10 @@ public enum Message: Sendable {
     /// The Q has pulsed long enough since the launcher was shown for this time.
     case rest(Int)
     case theme(Theme)
+    case coloring(Coloring)
+    case swatch(Swatch)
+    case glow(Bool)
+    case solid(Bool)
     case engine(Engine)
     case record
     case recordRepos
@@ -140,7 +146,7 @@ extension Launcher {
                 return .launch(firstInSight + n - 1)
             default: return nil
             }
-        case .settings, .setup, .pick:
+        case .settings, .appearance, .setup, .pick:
             switch (key, mods) {
             case (.char(","), .cmd): return .back
             case (.enter, []): return .press(chosen)
