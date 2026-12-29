@@ -11,6 +11,7 @@ import Testing
     var login = Login.off
     var updatable = true
     var bound: Hotkey?
+    var reposBound: Hotkey?
     /// What Cue asked for, in order.
     var asked: [String] = []
 
@@ -33,9 +34,9 @@ import Testing
     func place(_ size: CGSize) -> CGPoint { CGPoint(x: 10, y: 20) }
     func setLogin(_ on: Bool) -> Bool { login = on ? .on : .off; return true }
     func openLoginSettings() {}
-    func bind(_ hotkey: Hotkey?) -> Bool {
+    func bind(_ hotkey: Hotkey?, for opens: Opens) -> Bool {
         if hotkey == Hotkey(code: 6, mods: [.ctrl, .opt]) { return false }
-        bound = hotkey
+        if opens == .cue { bound = hotkey } else { reposBound = hotkey }
         return true
     }
     func taken(_ hotkey: Hotkey) -> Bool { hotkey == Hotkey(code: 49, mods: .cmd) }

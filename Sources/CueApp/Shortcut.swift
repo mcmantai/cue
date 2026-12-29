@@ -2,19 +2,29 @@ import AppKit
 import Carbon
 import CueCore
 
-/// The shortcut that works in every app. Carbon is still the only way to have one without asking the user
+/// A shortcut that works in every app. Carbon is still the only way to have one without asking the user
 /// for permission to watch the keyboard.
 final class Shortcut {
     private var ref: EventHotKeyRef?
+    private let id: EventHotKeyID
     private let pressed: () -> Void
 
     /// Lives as long as Cue does.
-    init(_ pressed: @escaping () -> Void) {
+    init(_ opens: Opens, _ pressed: @escaping () -> Void) {
+        id = EventHotKeyID(signature: 0x43756521, id: opens.rawValue)  // "Cue!"
         self.pressed = pressed
         var kind = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, me in
-            MainActor.assumeIsolated { Unmanaged<Shortcut>.fromOpaque(me!).takeUnretainedValue().pressed() }
-            return noErr
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, me in
+            var id = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+            let which = id.id
+            return MainActor.assumeIsolated {
+                let it = Unmanaged<Shortcut>.fromOpaque(me!).takeUnretainedValue()
+                // Each is told about every shortcut, and leaves the others to the next.
+                guard which == it.id.id else { return OSStatus(eventNotHandledErr) }
+                it.pressed()
+                return noErr
+            }
         }, 1, &kind, Unmanaged.passUnretained(self).toOpaque(), nil)
     }
 
@@ -23,7 +33,6 @@ final class Shortcut {
         if let ref { UnregisterEventHotKey(ref) }
         ref = nil
         guard let hotkey else { return true }
-        let id = EventHotKeyID(signature: 0x43756521, id: 1)  // "Cue!"
         return RegisterEventHotKey(hotkey.code, Self.carbon(hotkey.mods), id, GetApplicationEventTarget(), 0, &ref) == noErr && ref != nil
     }
 

@@ -103,7 +103,7 @@ extension Launcher {
     public var saying: (text: String, bad: Bool) {
         switch page {
         case .settings: (settingsProblem, true)
-        case .setup: (lost ? "Cue couldn't read this folder. Choose it again to allow that." : saveProblem, true)
+        case .setup: ([hotkeyProblem, lost ? "Cue couldn't read this folder. Choose it again to allow that." : "", reposRefused ? Self.used : "", saveProblem].first { !$0.isEmpty } ?? "", true)
         case .yours: (launchProblem.isEmpty ? saveProblem : launchProblem, true)
         default: launchProblem.isEmpty ? (note, false) : (launchProblem, true)
         }

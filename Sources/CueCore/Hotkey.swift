@@ -18,6 +18,9 @@ public struct Hotkey: Codable, Equatable, Sendable {
         106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20",
     ]
 
+    /// Delete on its own, which takes a shortcut away while one is recorded.
+    static let delete = Hotkey(code: 51, mods: [])
+
     /// Whether it can be used without getting in the way of typing.
     public var usable: Bool { !mods.isDisjoint(with: [.cmd, .opt, .ctrl]) || Self.names[code]?.hasPrefix("F") == true }
 
@@ -43,3 +46,6 @@ public struct Mods: OptionSet, Codable, Sendable {
     public static let opt = Mods(rawValue: 4)
     public static let ctrl = Mods(rawValue: 8)
 }
+
+/// What a shortcut opens: Cue with the apps, or with the repos.
+public enum Opens: UInt32, Sendable { case cue = 1, repos }

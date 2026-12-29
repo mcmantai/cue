@@ -60,8 +60,8 @@ public enum Why: Error, Sendable { case network, untrusted, system, place, insta
     func setLogin(_ on: Bool) -> Bool
     func openLoginSettings()
 
-    /// Has the shortcut open Cue, or none. False when macOS refuses it.
-    func bind(_ hotkey: Hotkey?) -> Bool
+    /// Has this shortcut open Cue, or its repos, or none. False when macOS refuses it.
+    func bind(_ hotkey: Hotkey?, for opens: Opens) -> Bool
     /// Whether macOS itself has this shortcut turned on, such as Spotlight's.
     func taken(_ hotkey: Hotkey) -> Bool
     /// What the keyboard layout prints for a key, or "".
