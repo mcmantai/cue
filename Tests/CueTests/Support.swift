@@ -17,9 +17,11 @@ import Testing
 
     func open(_ path: String) { asked.append("open \(path)") }
     func reveal(_ path: String) { asked.append("reveal \(path)") }
-    var editors: [Editor] = [.code, .xcode]
-    func open(_ folder: String, in editor: Editor) { asked.append("\(editor.rawValue) \(folder)") }
-    func openTerminal(_ folder: String) { asked.append("terminal \(folder)") }
+    /// The names of the editors and terminals it has.
+    var openers = ["VS Code", "Xcode", "Warp", "Terminal", "Rider"]
+    func has(_ app: Opener) -> Bool { openers.contains(app.name) }
+    func open(_ folder: String, in app: Opener) { asked.append("\(app.name) \(folder)") }
+    func chooseApp(_ slot: Slot) { asked.append("choose \(slot)") }
     func chooseFolder(_ now: String?) { asked.append("choose \(now ?? "")") }
     func findRepos(_ folder: String) { asked.append("find \(folder)") }
     func copy(_ text: String) { asked.append("copy \(text)") }

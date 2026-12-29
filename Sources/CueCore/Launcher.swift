@@ -30,10 +30,13 @@ import CoreGraphics
     public internal(set) var repos: [Repo] = []
     public internal(set) var looked = false
     public internal(set) var lost = false
-    /// The editors on this Mac, and which of its tools the selected repo opens with.
-    var editors: [Editor] = []
+    /// How many other folders are in the chosen one.
+    var leftOut = 0
+    /// The editors and terminals on this Mac, which of the two is being chosen, and which of its tools the selected repo opens with.
+    var editors: [Opener] = [], terminals: [Opener] = []
+    public internal(set) var picking = Slot.editor
     public internal(set) var tool = 0
-    /// Where the user came from to choose a folder, while they do.
+    /// Where the user came from to choose a folder or an app, while they do.
     var asking: [Page]?
     /// Whether a shortcut for Repos is what comes after that.
     var keysNext = false
@@ -179,7 +182,7 @@ import CoreGraphics
             refilter()
         case .step(let by):
             switch page {
-            case .settings, .setup: if !settings.isEmpty { choice = settings[(chosen + by + settings.count) % settings.count] }
+            case .settings, .setup, .pick: if !settings.isEmpty { choice = settings[(chosen + by + settings.count) % settings.count] }
             case .yours: stepOwn(by)
             default: step(by)
             }
@@ -205,7 +208,7 @@ import CoreGraphics
         case .point(let i, let at):
             guard moved(at) else { return }
             switch page {
-            case .settings, .setup: if !recording && settings.indices.contains(i) { choice = settings[i] }
+            case .settings, .setup, .pick: if !recording && settings.indices.contains(i) { choice = settings[i] }
             case .yours: if naming.isEmpty && yours.indices.contains(i) { own = apps[yours[i].app].path }
             default: if !menu && found.indices.contains(i) { selected = i }
             }
@@ -238,8 +241,11 @@ import CoreGraphics
         case .askFolder: askFolder()
         case .choseFolder(let path): choseFolder(path)
         case .forgetFolder: forgetFolder()
-        case .editor(let e): prefs.editor = e; save()
-        case .repos(let folder, let all): gotRepos(folder, all)
+        case .openPicker(let slot): openPicker(slot)
+        case .pickApp(let app): pickApp(app)
+        case .askApp: askApp()
+        case .choseApp(let app): choseApp(app)
+        case .repos(let folder, let all, let others): gotRepos(folder, all, others: others)
         case .openNotes:
             go(.notes)
             // Asked for once. A version without notes may get them later.
@@ -355,12 +361,13 @@ import CoreGraphics
     /// To the page this one was opened from.
     private func back() {
         if page == .search { if inside { leave() }; return }
-        let changed = page == .yours, setup = page == .setup
+        let changed = page == .yours, setup = page == .setup, picked = page == .pick
         tidy()
         page = trail.popLast() ?? .search
         // The list may not be what it was.
         if changed { refresh() }
         if setup && page == .settings { choice = .repos }
+        if picked && page == .setup { choice = picking.line }
     }
 
     /// Straight to the search, from whichever page.

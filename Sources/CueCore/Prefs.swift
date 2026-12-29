@@ -25,12 +25,20 @@ public struct Prefs: Codable, Equatable, Sendable {
     public var aliases: [Alias] = []
     /// Where to search the web, once that was chosen. Until then it isn't in the file, which stays as earlier versions know it.
     public var engine: Engine?
-    /// The folder with the repos, the editor they open in, once those were chosen, and where the last few opened are.
+    /// The folder with the repos, the apps they open in, once those were chosen, and where the last few opened are.
     public var folder: String?
-    public var editor: Editor?
+    public var editor: Opener?
+    public var terminal: Opener?
     public var lately: [String]?
     /// The shortcut that opens Cue with the repos, once there is one.
     public var reposHotkey: Hotkey?
+
+    /// Up to 0.3.1 "editor" was only a name, and those versions can't read anything else there.
+    private enum CodingKeys: String, CodingKey {
+        case hotkey, theme, updates, skipped, recent, favorites, hidden, aliases, engine, folder, lately, reposHotkey
+        case editor = "editorApp", terminal = "terminalApp"
+    }
+    private enum OldKeys: String, CodingKey { case editor }
 
     /// What Cue starts with. Cue Dev has another shortcut, so that both can run at once.
     public init(dev: Bool = false) { if dev { hotkey.mods = [.ctrl, .opt] } }
@@ -48,7 +56,9 @@ public struct Prefs: Codable, Equatable, Sendable {
         aliases = try c.decodeIfPresent([Alias].self, forKey: .aliases) ?? aliases
         engine = try c.decodeIfPresent(Engine.self, forKey: .engine)
         folder = try c.decodeIfPresent(String.self, forKey: .folder)
-        editor = try c.decodeIfPresent(Editor.self, forKey: .editor)
+        editor = try c.decodeIfPresent(Opener.self, forKey: .editor)
+        if editor == nil, let name = try decoder.container(keyedBy: OldKeys.self).decodeIfPresent(String.self, forKey: .editor) { editor = Opener.editors.first { $0.name == name } }
+        terminal = try c.decodeIfPresent(Opener.self, forKey: .terminal)
         lately = try c.decodeIfPresent([String].self, forKey: .lately)
         reposHotkey = try c.decodeIfPresent(Hotkey.self, forKey: .reposHotkey)
     }

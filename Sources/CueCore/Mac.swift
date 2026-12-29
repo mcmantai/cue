@@ -27,11 +27,12 @@ public enum Why: Error, Sendable { case network, untrusted, system, place, insta
 
     func open(_ path: String)
     func reveal(_ path: String)
-    /// The editors on this Mac.
-    var editors: [Editor] { get }
+    /// Whether this app is on this Mac.
+    func has(_ app: Opener) -> Bool
     /// Opens a repo's folder.
-    func open(_ folder: String, in editor: Editor)
-    func openTerminal(_ folder: String)
+    func open(_ folder: String, in app: Opener)
+    /// Asks the user for an app to use as the editor or the terminal.
+    func chooseApp(_ slot: Slot)
     /// Asks the user for a folder, starting at this one.
     func chooseFolder(_ now: String?)
     /// Looks for the repos in a folder.

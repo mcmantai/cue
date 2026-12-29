@@ -102,18 +102,18 @@ Repos is in the list like an app. Type `repos` to find it, or give it an alias o
   </picture>
 </p>
 
-Type to find a repo, and press <kbd>Return</kbd> to open it in your editor. Press <kbd>→</kbd> first to choose Terminal, GitHub or Finder instead, or use the keys:
+Type to find a repo, and press <kbd>Return</kbd> to open it in your editor. Press <kbd>→</kbd> first to choose your terminal, its web page or Finder instead, or use the keys:
 
 | Keys | |
 | --- | --- |
-| <kbd>⌥</kbd> <kbd>Return</kbd> | Open it in Terminal |
-| <kbd>⇧</kbd> <kbd>Return</kbd> | Open its page on GitHub |
+| <kbd>⌥</kbd> <kbd>Return</kbd> | Open it in your terminal |
+| <kbd>⇧</kbd> <kbd>Return</kbd> | Open its page on GitHub, Bitbucket, GitLab or wherever else it is |
 | <kbd>⌘</kbd> <kbd>Return</kbd> | Show it in Finder |
 | <kbd>Esc</kbd> | Back to your apps |
 
 To open Cue straight in Repos from any app, set a shortcut under Settings › Repos. It needs a folder first, so Cue asks for one if you haven't chosen it yet.
 
-Cue looks up to three folders deep, and not inside a repository. If you type a repo's name among your apps and nothing else matches, Cue offers to look for it in Repos. Repos can be a favorite, have an alias or be hidden, as any app can.
+Cue lists only real Git repositories, which have a `.git` inside, and leaves out every other folder. It looks up to three folders deep, and not inside a repository. If you type a repo's name among your apps and nothing else matches, Cue offers to look for it in Repos. Repos can be a favorite, have an alias or be hidden, as any app can.
 
 ## Good to know
 
@@ -141,7 +141,7 @@ Press <kbd>↑</kbd> and <kbd>↓</kbd> to choose a setting, <kbd>←</kbd> and 
 - **Open at login:** move Cue to Applications before turning this on.
 - **Web search:** Google, DuckDuckGo or Bing, or off if Cue should only find apps.
 - **Your apps:** your favorites, aliases and hidden apps.
-- **Repos:** the folder your repos are in, a shortcut that opens them, and the editor they open in: VS Code, Cursor, Zed, Windsurf, Sublime Text or Xcode, if you have it.
+- **Repos:** the folder your repos are in, a shortcut that opens them, and the editor and terminal they open in. Cue lists the ones it knows on your Mac, such as VS Code, Xcode, Warp, iTerm and Ghostty, and you can choose any other app.
 - **Updates:** Cue looks on GitHub once a day. When there is a new version, Cue says so beside the search field. Click that to see what's new, then update or say not now, which hides it until the next version. Nothing is installed unless you say yes.
 - **What's new:** what changed in the version you have.
 
