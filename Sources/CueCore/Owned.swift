@@ -52,7 +52,7 @@ extension Launcher {
             if page == .yours { ownIntoSight() }
             return
         }
-        if page == .settings { choice = settings.first ?? choice } else { own = yours.first.map { apps[$0.app].path } ?? "" }
+        if page != .yours { choice = settings.first ?? choice } else { own = yours.first.map { apps[$0.app].path } ?? "" }
     }
 
     func stepOwn(_ by: Int) {

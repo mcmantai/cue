@@ -1,6 +1,6 @@
 import CoreGraphics
 
-public enum Action: Sendable { case open, reveal, copyPath, favorite, alias, hide, quit }
+public enum Action: Sendable { case open, terminal, github, reveal, copyPath, favorite, alias, hide, quit }
 
 /// What else can be done with the selected app: a menu over the launcher, opened with ⌘K.
 extension Launcher {
@@ -12,15 +12,20 @@ extension Launcher {
 
     /// What the menu offers, in order. Quit is only there while the app is running, and a hidden app can't be a favorite.
     public var actions: [Action] {
-        var out: [Action] = [.open, .reveal, .copyPath]
-        if let i = target, !hidden(apps[i].path) { out.append(.favorite) }
+        guard let app = target else { return [] }
+        if let p = repo(selected) {
+            return tools(p).map { [.editor: .open, .terminal: .terminal, .github: .github, .finder: .reveal][$0]! } + [.copyPath, .alias, .hide]
+        }
+        // Repos is only in Cue.
+        var out: [Action] = app.isRepos ? [.open] : [.open, .reveal, .copyPath]
+        if !hidden(app.path) { out.append(.favorite) }
         out += [.alias, .hide]
         if running { out.append(.quit) }
         return out
     }
 
     /// Whether there is a line above action `n`: before what changes the list, and before Quit.
-    public func parted(_ n: Int) -> Bool { actions[n] == .quit || (n > 0 && actions[n - 1] == .copyPath) }
+    public func parted(_ n: Int) -> Bool { actions[n] == .quit || (n > 0 && [.favorite, .alias].contains(actions[n]) && [.copyPath, .open].contains(actions[n - 1])) }
 
     public var menuHeight: CGFloat {
         actions.indices.reduce(Self.menuPad * 2) { $0 + Self.menuItem + (parted($1) ? Self.menuGap : 0) }
@@ -34,7 +39,9 @@ extension Launcher {
 
     public func title(_ a: Action, _ app: App) -> String {
         switch a {
-        case .open: running ? "Switch to" : "Open"
+        case .open: repo(selected) != nil ? "Open in \(word(.editor))" : running ? "Switch to" : "Open"
+        case .terminal: "Open in Terminal"
+        case .github: "Open on GitHub"
         case .reveal: "Show in Finder"
         case .copyPath: "Copy path"
         case .favorite: favorite(app.path) ? "Remove from Favorites" : "Add to Favorites"
@@ -47,6 +54,8 @@ extension Launcher {
     public static func keys(_ a: Action) -> [String] {
         switch a {
         case .open: ["↩"]
+        case .terminal: ["⌥", "↩"]
+        case .github: ["⇧", "↩"]
         case .reveal: ["⌘", "↩"]
         case .copyPath: ["⇧", "⌘", "C"]
         default: []
@@ -54,10 +63,13 @@ extension Launcher {
     }
 
     func act(_ a: Action) {
-        guard let i = target else { return }
-        let app = apps[i]
+        guard let app = target else { return }
         switch a {
-        case .open: launch(selected); return
+        case .open: if inside { use(.editor) } else { launch(selected) }; return
+        case .terminal: use(.terminal); return
+        case .github: use(.github); return
+        case .reveal where inside: use(.finder); return
+        case .reveal where app.isRepos, .copyPath where app.isRepos: return
         // These change the list, so Cue stays open to show it.
         case .favorite: turnFavorite(app.path); return
         case .hide: turnHidden(app); return

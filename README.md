@@ -25,7 +25,7 @@ Press <kbd>⌥</kbd> <kbd>Space</kbd> anywhere and your favorite and recent apps
   </picture>
 </p>
 
-Cue also works out sums and searches the web.
+Cue also opens your Git repositories, works out sums and searches the web.
 
 ## Install
 
@@ -91,6 +91,30 @@ Type a sum, such as `18*24` or `(3+4)/2`, and press <kbd>Return</kbd> to copy th
 
 When nothing matches what you typed, <kbd>Return</kbd> searches the web for it in your browser. Nothing is sent until you press it.
 
+## Repos
+
+Repos is in the list like an app, and typing `proj` finds it too. Open it for all the Git repositories in a folder you choose, with the last ones you opened first. The first time, it asks for that folder.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/repos-dark.png">
+    <img src="docs/repos-light.png" width="726" alt="Repos: the last ones opened, then the others. The selected one can be opened in VS Code, Terminal, GitHub or Finder">
+  </picture>
+</p>
+
+Type to find a repo, and press <kbd>Return</kbd> to open it in your editor. Press <kbd>→</kbd> first to choose Terminal, GitHub or Finder instead, or use the keys:
+
+| Keys | |
+| --- | --- |
+| <kbd>⌥</kbd> <kbd>Return</kbd> | Open it in Terminal |
+| <kbd>⇧</kbd> <kbd>Return</kbd> | Open its page on GitHub |
+| <kbd>⌘</kbd> <kbd>Return</kbd> | Show it in Finder |
+| <kbd>Esc</kbd> | Back to your apps |
+
+Cue looks up to three folders deep, and not inside a repository. If you type a repo's name among your apps and nothing else matches, Cue offers to look for it in Repos. Repos can be a favorite, have an alias or be hidden, as any app can.
+
+## Good to know
+
 Pointing at an app selects it too. Cue takes on the color of the selected app's icon. If the app is running, <kbd>⌘</kbd> <kbd>K</kbd> also offers to quit it.
 
 The window is frosted glass, or Liquid Glass on macOS 26, so your desktop shows through. If Reduce transparency is on in System Settings, Cue stays solid.
@@ -115,6 +139,7 @@ Press <kbd>↑</kbd> and <kbd>↓</kbd> to choose a setting, <kbd>←</kbd> and 
 - **Open at login:** move Cue to Applications before turning this on.
 - **Web search:** Google, DuckDuckGo or Bing, or off if Cue should only find apps.
 - **Your apps:** your favorites, aliases and hidden apps.
+- **Repos:** the folder your repos are in, and the editor they open in: VS Code, Cursor, Zed, Windsurf, Sublime Text or Xcode, if you have it.
 - **Updates:** Cue looks on GitHub once a day. When there is a new version, Cue says so beside the search field. Click that to see what's new, then update or say not now, which hides it until the next version. Nothing is installed unless you say yes.
 - **What's new:** what changed in the version you have.
 

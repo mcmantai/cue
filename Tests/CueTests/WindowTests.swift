@@ -3,7 +3,7 @@ import Testing
 @testable import CueApp
 @testable import CueCore
 
-/// Real keys, clicks and typing on the window.
+/// Real keys, clicks and typing on the window. Every test that opens one is here, one after another, as Cue goes away when another window gets the keyboard.
 @MainActor @Suite(.serialized) struct WindowTests {
     let b = Bench()
     let window: Window
@@ -290,5 +290,24 @@ import Testing
                                                eventNumber: 0, clickCount: 1, pressure: 1)!)
         }
         #expect(!s.shown && !sheet.isVisible && b.mac.asked.last == "copy /Applications/Calendar.app")
+    }
+
+    @Test func theWindowShowsTheReposAndTheirTools() throws {
+        s.prefs.folder = "/me/Code"
+        s.send(.repos("/me/Code", ["cue", "dotfiles"].map { Repo(name: $0, path: "/me/Code/\($0)", folder: "Code", page: URL(string: "https://github.com/me/\($0)")) }))
+        for c in "repos" { key(0, String(c)) }
+        key(36)
+        #expect(s.inside && window.panel.frame.height == s.listHeight && window.search.shown.list.inside)
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        func tools() throws -> Tools { try #require(all(window.panel.contentView!).compactMap { $0 as? Tools }.first { !$0.isHiddenOrHasHiddenAncestor }) }
+        #expect(try tools().subviews.count == 4 && tools().frame.maxX == tools().superview!.bounds.width - 5)
+        // The arrow is for the text until the caret is at its end.
+        for c in "cue" { key(0, String(c)) }
+        window.search.field.currentEditor()?.selectedRange = NSRange(location: 1, length: 0)
+        #expect(!window.search.atEnd)
+        window.search.field.currentEditor()?.selectedRange = NSRange(location: 3, length: 0)
+        #expect(window.search.atEnd)
+        // Clicking a tool opens the repo with it.
+        #expect(try (tools().subviews[1] as? Press)?.accessibilityPerformPress() == true && b.mac.asked.last == "terminal /me/Code/cue")
     }
 }

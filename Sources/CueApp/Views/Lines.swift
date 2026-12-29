@@ -197,7 +197,7 @@ final class SettingLines: Lines {
             note.say(said, l.soft)
             // The options say what it is, and so may the note.
             let now = s.value(it)
-            value.isHidden = now.isEmpty || !options.isEmpty || (it == .yours && on)
+            value.isHidden = now.isEmpty || !options.isEmpty || ([.yours, .repos].contains(it) && on)
             value.say(now, l.soft)
             verb.isHidden = does.isEmpty
             verb.draw(l, "\(does) ↩")
@@ -212,9 +212,11 @@ final class SettingLines: Lines {
             case .login: "rectangle.portrait.and.arrow.right"
             case .web: "globe"
             case .yours: "star"
+            case .repos, .folder: "folder"
+            case .editor: "chevron.left.forwardslash.chevron.right"
             case .updates: "arrow.down.circle"
             case .notes: "doc.text"
-            case .quit: "power"
+            case .quit, .forget: "power"
             }
         }
 

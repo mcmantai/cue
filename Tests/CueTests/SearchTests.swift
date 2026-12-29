@@ -5,7 +5,7 @@ import Testing
 struct SearchTests {
     @MainActor @Test func appsAreFoundInFoldersButNotInsideOtherApps() {
         let b = Bench()
-        #expect(b.s.shown && b.s.apps.count == 11 && b.names.prefix(2) == ["Calendar", "IDLE"])
+        #expect(b.s.shown && b.s.apps.count == 12 && b.names.prefix(2) == ["Calendar", "IDLE"])
     }
 
     @MainActor @Test func anAppGoesByTheNameMacOSShowsAndIsFoundByItsFilesNameToo() {

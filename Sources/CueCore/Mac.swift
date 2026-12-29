@@ -27,6 +27,15 @@ public enum Why: Error, Sendable { case network, untrusted, system, place, insta
 
     func open(_ path: String)
     func reveal(_ path: String)
+    /// The editors on this Mac.
+    var editors: [Editor] { get }
+    /// Opens a repo's folder.
+    func open(_ folder: String, in editor: Editor)
+    func openTerminal(_ folder: String)
+    /// Asks the user for a folder, starting at this one.
+    func chooseFolder(_ now: String?)
+    /// Looks for the repos in a folder.
+    func findRepos(_ folder: String)
     func copy(_ text: String)
     /// Opens a page in the user's browser.
     func browse(_ url: URL)

@@ -16,6 +16,11 @@ import Testing
 
     func open(_ path: String) { asked.append("open \(path)") }
     func reveal(_ path: String) { asked.append("reveal \(path)") }
+    var editors: [Editor] = [.code, .xcode]
+    func open(_ folder: String, in editor: Editor) { asked.append("\(editor.rawValue) \(folder)") }
+    func openTerminal(_ folder: String) { asked.append("terminal \(folder)") }
+    func chooseFolder(_ now: String?) { asked.append("choose \(now ?? "")") }
+    func findRepos(_ folder: String) { asked.append("find \(folder)") }
     func copy(_ text: String) { asked.append("copy \(text)") }
     func browse(_ url: URL) { asked.append("browse \(url.absoluteString)") }
     var decimal = "."

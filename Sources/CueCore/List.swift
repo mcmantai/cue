@@ -5,7 +5,7 @@ extension Launcher {
     public static let width: CGFloat = 680
     /// The search field's part of the window.
     public static let top: CGFloat = 66
-    /// The most the window is high.
+    /// The most the window is high with a list of apps. The settings are a little higher.
     public static let height: CGFloat = 510
     public static let row: CGFloat = 44
     /// What a sum comes to is written large.
@@ -32,7 +32,7 @@ extension Launcher {
     }
 
     /// The name of the part of the list that starts at app `i`.
-    public func part(_ i: Int) -> String { i < favorites ? "Favorites" : i < favorites + recent ? "Recent" : "All apps" }
+    public func part(_ i: Int) -> String { i < favorites ? "Favorites" : i < favorites + recent ? "Recent" : inside ? "All repos" : "All apps" }
 
     /// Whether that line is in the list. The first has a place of its own above it, where the name of the part in sight stays.
     public func lined(_ i: Int) -> Bool { i > 0 && headed(i) }
@@ -103,30 +103,28 @@ extension Launcher {
     public var saying: (text: String, bad: Bool) {
         switch page {
         case .settings: (settingsProblem, true)
+        case .setup: (lost ? "Cue couldn't read this folder. Choose it again to allow that." : saveProblem, true)
         case .yours: (launchProblem.isEmpty ? saveProblem : launchProblem, true)
         default: launchProblem.isEmpty ? (note, false) : (launchProblem, true)
         }
     }
 
     /// Whether the page is a list below the search field. The settings and your apps are too.
-    public var listed: Bool { [.search, .settings, .yours].contains(page) }
+    public var listed: Bool { [.search, .settings, .setup, .yours].contains(page) }
 
     /// How high the window is with a list in it: as high as what is in sight, with room for one line when there is nothing.
     /// The other pages are as high as what is on them.
     public var listHeight: CGFloat {
         let list = switch page {
-        case .settings: settings.reduce(Self.foot) { $0 + Self.settingRow + (part($1).isEmpty ? 0 : Self.head) }
+        case .settings, .setup: settings.reduce(Self.foot) { $0 + Self.settingRow + (part($1).isEmpty ? 0 : Self.head) }
         case .yours: ownView
         default: pinned + view
         }
         return Self.top + max(Self.row + Self.foot, list) + (saying.text.isEmpty ? 0 : Self.said)
     }
 
-    /// The selected app's position in `apps`, or nil when what is selected isn't an app.
-    public var target: Int? {
-        guard found.indices.contains(selected), case .app(let i) = found[selected] else { return nil }
-        return i
-    }
+    /// The selected app, or repo, or nil when what is selected is neither.
+    public var target: App? { app(selected) }
 
     /// Looks for the apps on this Mac again, and has their colours worked out before they are needed.
     func findApps() {
@@ -134,7 +132,7 @@ extension Launcher {
             mac.learnColor(a.path)
             let name = mac.appName(a.path)
             return name.isEmpty || name == a.name ? a : App(name: name, path: a.path, file: a.name)
-        })
+        } + [.repos])
         live = mac.running(among: apps.map(\.path))
     }
 
@@ -144,13 +142,15 @@ extension Launcher {
         recent = 0
         selected = 0
         offset = 0
+        tool = 0
+        if inside { listRepos(); return }
         if !naming.isEmpty {
             // Only the app that is getting an alias.
             found = find(naming).map { [.app($0)] } ?? []
             return
         }
         // What isn't an app is found by typing, and isn't there to browse.
-        found = query.trimmed.isEmpty ? everything().map(Row.app) : rows(sift(Apps.search(apps, query)))
+        found = query.trimmed.isEmpty ? everything().map(Row.app) : rows(sift(Apps.search(apps, query), in: apps))
     }
 
     var shownFavorites: [Int] { prefs.favorites.filter { !hidden($0) }.compactMap(find) }
@@ -168,7 +168,8 @@ extension Launcher {
 
     /// Puts the app whose alias was typed first. One whose alias is still being typed comes after the apps whose
     /// name starts that way, so that it doesn't take their place. Hidden apps need their whole name or alias.
-    private func sift(_ matches: [Int]) -> [Int] {
+    func sift(_ matches: [Int], in apps: [App]) -> [Int] {
+        func find(_ path: String) -> Int? { apps.firstIndex { $0.path == path } }
         var out = prefs.aliases.filter { Apps.same($0.name, query) }.compactMap { find($0.path) }
         var rest: [Int] = []
         for i in matches {

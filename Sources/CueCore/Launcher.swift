@@ -21,7 +21,20 @@ import CoreGraphics
     /// Where the apps are that are open on this Mac, as of when the launcher was shown.
     var live: Set<String> = []
     public internal(set) var query = ""
-    public internal(set) var selected = 0
+    public internal(set) var selected = 0 { didSet { if selected != oldValue { tool = 0 } } }
+    /// Whether the list is that of the repos, opened from Repos, and what the list of apps was like before:
+    /// what was typed, where the selected app is and how far down it was scrolled.
+    public internal(set) var inside = false
+    var from: (query: String, path: String?, offset: CGFloat) = ("", nil, 0)
+    /// The repos in the chosen folder, whether it was looked in yet, and whether it couldn't be read.
+    public internal(set) var repos: [Repo] = []
+    public internal(set) var looked = false
+    public internal(set) var lost = false
+    /// The editors on this Mac, and which of its tools the selected repo opens with.
+    var editors: [Editor] = []
+    public internal(set) var tool = 0
+    /// Where the user came from to choose a folder, while they do.
+    var asking: [Page]?
     /// How far down the list is scrolled.
     public internal(set) var offset: CGFloat = 0
     /// The selected app's colour, as 0xRRGGBB. 0 when it has none, or there is no app.
@@ -46,7 +59,7 @@ import CoreGraphics
     private var place: CGPoint?
     public internal(set) var page = Page.search
     /// The pages it was opened from, the last one last.
-    private var trail: [Page] = []
+    private(set) var trail: [Page] = []
     /// What was typed to find a setting, or one of your apps.
     public internal(set) var filter = ""
     /// The selected setting.
@@ -137,7 +150,7 @@ import CoreGraphics
     private func settle() {
         // The settings say what went wrong, and are the way in while there is no shortcut.
         if !bind() { react(.openSettings) }
-        if shown { accent = (page == .yours ? ownApp : target).map { mac.iconColor(apps[$0].path) } ?? 0 }
+        if shown { accent = page == .yours ? ownApp.map { mac.iconColor(apps[$0].path) } ?? 0 : repo(selected)?.color ?? target.map { mac.iconColor($0.path) } ?? 0 }
         changed()
     }
 
@@ -156,7 +169,7 @@ import CoreGraphics
             refilter()
         case .step(let by):
             switch page {
-            case .settings: if !settings.isEmpty { choice = settings[(chosen + by + settings.count) % settings.count] }
+            case .settings, .setup: if !settings.isEmpty { choice = settings[(chosen + by + settings.count) % settings.count] }
             case .yours: stepOwn(by)
             default: step(by)
             }
@@ -171,12 +184,18 @@ import CoreGraphics
         case .use(let i, let c): use(i, c)
         case .launch(let i): launch(i)
         case .launchSelected: launch(selected)
+        case .turnTool(let by): tool = min(max(tool + by, 0), max(0, tools.count - 1))
+        case .pointTool(let i, let n, let at):
+            guard moved(at), !menu, repo(i) != nil else { return }
+            selected = i
+            if tools.indices.contains(n) { tool = n }
+        case .useTool(let t): use(t)
         case .holding(let on): holding = on
         case .moveFavorite(let by): if page == .yours { moveOwn(by) } else { moveFavorite(by) }
         case .point(let i, let at):
             guard moved(at) else { return }
             switch page {
-            case .settings: if !recording && settings.indices.contains(i) { choice = settings[i] }
+            case .settings, .setup: if !recording && settings.indices.contains(i) { choice = settings[i] }
             case .yours: if naming.isEmpty && yours.indices.contains(i) { own = apps[yours[i].app].path }
             default: if !menu && found.indices.contains(i) { selected = i }
             }
@@ -203,6 +222,14 @@ import CoreGraphics
             choice = .shortcut
         case .back: back()
         case .openUpdate: go(.update)
+        case .openSetup:
+            go(.setup)
+            choice = .folder
+        case .askFolder: askFolder()
+        case .choseFolder(let path): choseFolder(path)
+        case .forgetFolder: forgetFolder()
+        case .editor(let e): prefs.editor = e; save()
+        case .repos(let folder, let all): gotRepos(folder, all)
         case .openNotes:
             go(.notes)
             // Asked for once. A version without notes may get them later.
@@ -275,6 +302,7 @@ import CoreGraphics
     /// Puts Cue away. It comes back to the search, whatever was showing.
     func hide() {
         tidy()
+        inside = false
         page = .search
         trail = []
         shown = false
@@ -283,16 +311,18 @@ import CoreGraphics
     }
 
     private func openMenu() {
-        guard let i = target else { return }
-        running = mac.running(apps[i].path)
+        guard let app = target else { return }
+        running = repo(selected) == nil && mac.running(app.path)
         action = 0
         menu = true
     }
 
-    private func show() {
+    func show() {
         opaque = mac.opaque
         still = mac.still
         findApps()
+        findRepos()
+        inside = false
         query = ""
         note = ""
         launchProblem = ""
@@ -307,20 +337,23 @@ import CoreGraphics
     }
 
     /// To another page, from where Esc comes back to this one.
-    func go(_ to: Page) {
+    func go(_ to: Page) { go(to, by: trail + [page]) }
+    func go(_ to: Page, by way: [Page]) {
         if page == to { return }
         tidy()
-        trail.append(page)
+        trail = way
         page = to
     }
 
     /// To the page this one was opened from.
     private func back() {
-        let changed = page == .yours
+        if page == .search { if inside { leave() }; return }
+        let changed = page == .yours, setup = page == .setup
         tidy()
         page = trail.popLast() ?? .search
         // The list may not be what it was.
         if changed { refresh() }
+        if setup && page == .settings { choice = .repos }
     }
 
     /// Ends what was going on in a page.

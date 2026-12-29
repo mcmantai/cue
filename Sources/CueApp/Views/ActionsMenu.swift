@@ -40,8 +40,8 @@ final class ActionsMenu: Box {
 
     func draw(_ l: Look) {
         let s = launcher
-        guard s.menu, let i = s.target, let window else { close(); return }
-        let app = s.apps[i], opening = isHidden
+        guard s.menu, let app = s.target, let window else { close(); return }
+        let opening = isHidden
         isHidden = false
         panel.fill = l.panel
         panel.edge = l.edge

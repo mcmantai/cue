@@ -7,9 +7,14 @@
 <key>CFBundleExecutable</key><string>cue</string>
 <key>CFBundleIconFile</key><string>icon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.2.2</string>
-<key>CFBundleVersion</key><string>15</string>
+<key>CFBundleShortVersionString</key><string>0.3.0</string>
+<key>CFBundleVersion</key><string>16</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSDesktopFolderUsageDescription</key><string>Cue lists the Git repositories in the folder you choose for Repos.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Cue lists the Git repositories in the folder you choose for Repos.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>Cue lists the Git repositories in the folder you choose for Repos.</string>
+<key>NSRemovableVolumesUsageDescription</key><string>Cue lists the Git repositories in the folder you choose for Repos.</string>
+<key>NSNetworkVolumesUsageDescription</key><string>Cue lists the Git repositories in the folder you choose for Repos.</string>
 </dict></plist>

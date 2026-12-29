@@ -1,7 +1,12 @@
 import CoreGraphics
 
 /// The lines of the settings, in order.
-public enum Setting: CaseIterable, Sendable { case shortcut, theme, login, web, yours, updates, notes, quit }
+public enum Setting: CaseIterable, Sendable { case shortcut, theme, login, web, yours, repos, updates, notes, quit
+    // These are on a page of their own, which Repos opens.
+    case folder, editor, forget
+
+    static let setup: [Setting] = [.folder, .editor, .forget], main = allCases.filter { !setup.contains($0) }
+}
 
 /// The settings: a list like that of the apps, of which one is selected and can be changed.
 extension Launcher {
@@ -13,8 +18,9 @@ extension Launcher {
     /// The settings that match what was typed. All of them when that is nothing.
     public var settings: [Setting] {
         let q = filter.trimmed
-        if q.isEmpty { return Setting.allCases }
-        return Setting.allCases.filter { s in Apps.matches(title(s), q) || Self.words(s).contains { Apps.starts($0, q) } }
+        let all = page != .setup ? Setting.main : prefs.folder == nil ? [.folder] : editors.isEmpty ? [.folder, .forget] : Setting.setup
+        if q.isEmpty { return all }
+        return all.filter { s in Apps.matches(title(s), q) || Self.words(s).contains { Apps.starts($0, q) } }
     }
 
     /// Where the selected setting is among them.
@@ -27,6 +33,10 @@ extension Launcher {
         case .login: "Open at login"
         case .web: "Web search"
         case .yours: "Your apps"
+        case .repos: "Repos"
+        case .folder: "Folder"
+        case .editor: "Open in"
+        case .forget: "Turn off"
         case .updates: "Updates"
         case .notes: "What’s new"
         case .quit: "Quit \(name)"
@@ -41,9 +51,11 @@ extension Launcher {
         case .login: ["start"]
         case .web: Engine.allCases.filter { $0 != .off }.map(\.rawValue) + ["engine"]
         case .yours: ["favorites", "aliases", "hidden"]
+        case .repos: ["git", "repositories", "projects", "code", "folder", "editor", "developer"]
+        case .editor: Editor.allCases.map(\.rawValue)
         case .updates: ["check", "version"]
         case .notes: ["release notes", "notes", "version"]
-        case .quit: []
+        case .quit, .folder, .forget: []
         }
     }
 
@@ -68,7 +80,10 @@ extension Launcher {
         case .yours: changedApps == 0 ? "" : changedApps == 1 ? "1 app" : "\(changedApps) apps"
         case .updates: work == .installing ? "Updating…" : offered ? "\(newest) is ready" : !updatable ? "Not available" : prefs.updates ? "Daily" : "Off"
         case .notes: version
-        case .quit: ""
+        case .repos: prefs.folder == nil ? "Off" : lost ? "Can't be read" : looked ? countedRepos : ""
+        case .folder: folderName
+        case .editor: editor?.rawValue ?? ""
+        case .quit, .forget: ""
         }
     }
 
@@ -79,10 +94,13 @@ extension Launcher {
         case .login: login == .unavailable ? "Only when Cue runs as an app" : ""
         case .web: engine == .off ? "Cue only finds apps" : "When nothing else matches"
         case .yours: "Favorites, aliases and hidden apps"
+        case .repos: "Git repositories in a folder you choose"
+        case .folder: prefs.folder == nil ? "Cue finds the Git repositories inside it" : ""
+        case .forget: "Your repos stay where they are"
         case .updates:
             work == .checking ? "Checking…" : work == .installing ? "" : offered ? "\(newest) is ready"
                 : !updatable ? "This copy was built on this Mac" : upToDate ? "Cue is up to date" : ""
-        case .theme, .notes, .quit: ""
+        case .theme, .notes, .quit, .editor: ""
         }
     }
 
@@ -92,6 +110,7 @@ extension Launcher {
         case .theme: Theme.allCases.map(\.rawValue)
         case .login: login == .unavailable ? [] : ["Off", "On"]
         case .web: Engine.allCases.map(\.rawValue)
+        case .editor: editors.map(\.rawValue)
         case .updates: updatable && work != .installing ? ["Off", "Daily"] : []
         default: []
         }
@@ -103,6 +122,7 @@ extension Launcher {
         case .theme: Theme.allCases.firstIndex(of: prefs.theme) ?? 0
         case .login: login == .off ? 0 : 1
         case .web: Engine.allCases.firstIndex(of: engine) ?? 0
+        case .editor: editors.firstIndex { $0 == editor } ?? 0
         case .updates: prefs.updates ? 1 : 0
         default: 0
         }
@@ -114,10 +134,13 @@ extension Launcher {
         case .shortcut: recording ? "" : "Change"
         case .login: login == .needsApproval ? "Open Login Items" : ""
         case .yours: "Show"
+        case .repos: prefs.folder == nil ? "Set up" : "Show"
+        case .folder: prefs.folder == nil ? "Choose" : "Change"
+        case .forget: "Turn off"
         case .updates: work == .checking ? "" : offered ? "See what’s new" : updatable ? "Check now" : ""
         case .notes: "Read"
         case .quit: "Quit"
-        case .theme, .web: ""
+        case .theme, .web, .editor: ""
         }
     }
 
@@ -135,6 +158,7 @@ extension Launcher {
         switch s {
         case .theme: react(.theme(Theme.allCases[n]))
         case .web: react(.engine(Engine.allCases[n]))
+        case .editor: react(.editor(editors[n]))
         case .login: react(.login)
         case .updates: react(.watchUpdates)
         default: break
@@ -151,11 +175,14 @@ extension Launcher {
         switch s {
         case .shortcut: react(.record)
         case .yours: react(.openYours)
+        case .repos: react(.openSetup)
+        case .folder: react(.askFolder)
+        case .forget: react(.forgetFolder)
         case .notes: react(.openNotes)
         case .quit: react(.quit)
         case .login where login == .needsApproval: react(.loginSettings)
         case .updates: if offered { react(.openUpdate) } else if updatable { react(.checkNow) }
-        case .theme, .web, .login:
+        case .theme, .web, .login, .editor:
             let all = options(s)
             if !all.isEmpty { choose((option(s) + 1) % all.count) }
         }

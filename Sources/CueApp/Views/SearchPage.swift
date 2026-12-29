@@ -81,7 +81,7 @@ final class SearchPage: Box, NSTextFieldDelegate {
     var spot: (y: CGFloat, high: CGFloat) {
         let s = launcher, high: CGFloat, end: CGFloat
         switch s.page {
-        case .settings:
+        case .settings, .setup:
             high = Launcher.settingRow
             end = s.settings.prefix(s.chosen + 1).reduce(0) { $0 + Launcher.settingRow + (s.part($1).isEmpty ? 0 : Launcher.head) }
         case .yours:
@@ -96,13 +96,13 @@ final class SearchPage: Box, NSTextFieldDelegate {
     }
 
     /// What is in the list, and which of it is selected.
-    struct Shown: Equatable { var page: Page, rows: [Row] = [], settings: [Setting] = [], own: [Int] = [], naming = "" }
+    struct Shown: Equatable { var page: Page, rows: [Row] = [], settings: [Setting] = [], own: [Int] = [], naming = "", inside = false }
     var shown: (list: Shown, at: Int) {
         let s = launcher
         return switch s.page {
-        case .settings: (Shown(page: s.page, settings: s.settings), s.chosen)
+        case .settings, .setup: (Shown(page: s.page, settings: s.settings), s.chosen)
         case .yours: (Shown(page: s.page, own: s.yours.map(\.app)), s.owned)
-        default: (Shown(page: s.page, rows: s.found, naming: s.naming), s.selected)
+        default: (Shown(page: s.page, rows: s.found, naming: s.naming, inside: s.inside), s.selected)
         }
     }
 
@@ -118,33 +118,34 @@ final class SearchPage: Box, NSTextFieldDelegate {
     var typing: NSTextField? { launcher.menu ? nil : launcher.page == .yours && !launcher.naming.isEmpty ? own.field : field }
 
     func draw(_ l: Look) {
-        let s = launcher, home = s.page == .search, naming = home && !s.naming.isEmpty, hinting = home && s.hinting && !naming && s.query.isEmpty
-        mark.isHidden = naming || !home
-        back.isHidden = home
+        let s = launcher, home = s.page == .search, inside = home && s.inside, setting = s.page == .settings || s.page == .setup, naming = home && !s.naming.isEmpty, hinting = home && !inside && s.hinting && !naming && s.query.isEmpty
+        mark.isHidden = naming || !home || inside
+        back.isHidden = naming || (home && !inside)
         back.draw(l)
         // The Q of an update pulses.
         mark.draw(l, still: s.calm || !hinting)
         picture.isHidden = !naming
-        if naming { picture.image = CueApp.icon(of: s.naming) }
-        if !home { drawField(l, s.filter, hint: s.page == .settings ? "Search settings" : "Find any app") }
-        else { drawField(l, naming ? s.draft : s.query, hint: naming ? s.aboutAlias : s.engine == .off ? "Apps or math" : "Apps, math or the web") }
+        if naming { picture.image = s.repo(s.selected).map { folderIcon($0.color) } ?? CueApp.icon(of: s.naming) }
+        if !home { drawField(l, s.filter, hint: s.page == .setup ? "Repos" : setting ? "Search settings" : "Find any app") }
+        else { drawField(l, naming ? s.draft : s.query, hint: naming ? s.aboutAlias : inside ? "Find a repo" : s.engine == .off ? "Apps or math" : "Apps, math or the web") }
 
-        let empty = home ? s.found.isEmpty : s.page == .settings ? s.settings.isEmpty : s.yours.isEmpty
+        let empty = home ? s.found.isEmpty : setting ? s.settings.isEmpty : s.yours.isEmpty
         results.isHidden = !home || empty
-        settingLines.isHidden = s.page != .settings || empty
+        settingLines.isHidden = !setting || empty
         own.isHidden = s.page != .yours || empty
         part.isHidden = !home || s.partInSight.isEmpty
         part.say(s.partInSight, l.soft)
         none.isHidden = !empty
         let typed = (home ? s.query : s.filter).trimmingCharacters(in: .whitespaces)
-        none.say(s.page == .settings ? "No setting matches “\(typed)”" : !home && typed.isEmpty ? "Type an app’s name to make it a favorite, give it an alias or hide it."
-            : s.apps.isEmpty ? "No apps found" : typed.isEmpty ? "Every app is hidden" : "No apps match “\(typed)”", l.soft)
+        if inside { none.say(aboutNone(typed), s.lost ? l.bad : l.soft) }
+        else { none.say(setting ? "No setting matches “\(typed)”" : !home && typed.isEmpty ? "Type an app’s name to make it a favorite, give it an alias or hide it."
+            : s.apps.isEmpty ? "No apps found" : typed.isEmpty ? "Every app is hidden" : "No apps match “\(typed)”", l.soft) }
         let saying = s.saying
         said.isHidden = saying.text.isEmpty
         said.say(saying.text, saying.bad ? l.bad : l.soft)
 
         // Cue Dev says so, to tell it from the released Cue, which has nothing here.
-        dev.isHidden = !home || !s.dev || hinting || naming || !s.query.isEmpty
+        dev.isHidden = !home || inside || !s.dev || hinting || naming || !s.query.isEmpty
         dev.textColor = l.soft
         hint.isHidden = !hinting
         // In the selected app's colour, to be noticed.
@@ -167,6 +168,20 @@ final class SearchPage: Box, NSTextFieldDelegate {
         if !settingLines.isHidden { settingLines.draw(l) }
         if !own.isHidden { own.draw(l); own.fade(s.more) }
         more.draw(l)
+    }
+
+    /// Why there are no repos in the list.
+    private func aboutNone(_ typed: String) -> String {
+        let s = launcher
+        if s.lost { return "Cue couldn’t read your repos folder. Choose it again in Settings." }
+        if !s.looked { return "Looking for your repos…" }
+        return s.repos.isEmpty ? "No Git repositories in this folder" : typed.isEmpty ? "Every repo is hidden" : "No repos match “\(typed)”"
+    }
+
+    /// Whether the caret is after everything that was typed, where → has nothing left to do in the text.
+    var atEnd: Bool {
+        guard let editor = field.currentEditor() else { return true }
+        return editor.selectedRange == NSRange(location: (field.stringValue as NSString).length, length: 0)
     }
 
     /// Typing goes on where it was, so the text is only set when it isn't what was typed.
