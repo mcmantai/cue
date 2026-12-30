@@ -31,7 +31,12 @@ func iconColor(_ icon: NSImage) -> UInt32 {
     func near(_ h: Int) -> [Int] { [h, (h + 1) % hues, (h + hues - 1) % hues] }
     func most(_ h: Int) -> Double { near(h).reduce(0) { $0 + weight[$1] } }
     let best = (0..<hues).max { most($0) < most($1) }!
-    var rgb = near(best).reduce(SIMD3<Double>.zero) { $0 + sum[$1] } / most(best)
+    return lit(near(best).reduce(SIMD3<Double>.zero) { $0 + sum[$1] } / most(best))
+}
+
+/// A colour as 0xRRGGBB, made light enough for black text.
+func lit(_ color: SIMD3<Double>) -> UInt32 {
+    var rgb = color
     for _ in 0..<20 {
         if 0.2126 * pow(rgb.x, 2.2) + 0.7152 * pow(rgb.y, 2.2) + 0.0722 * pow(rgb.z, 2.2) >= 0.3 { break }
         rgb += (1 - rgb) * 0.08

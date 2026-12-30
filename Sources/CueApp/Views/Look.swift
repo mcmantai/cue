@@ -33,14 +33,14 @@ struct Look {
     }
 
     private static let dark = Look(
-        glass: rgb(0x222222, 0.92),
+        glass: rgb(0x222222),
         text: rgb(0xffffff), soft: rgb(0xc2c2c2), line: rgb(0xffffff, 0.04), selected: rgb(0xffffff, 0.055), hover: rgb(0xffffff, 0.018),
         fill: rgb(0xffffff, 0.045), fillHover: rgb(0xffffff, 0.08), raised: rgb(0x6e6e6e),
         panel: rgb(0x353535), edge: rgb(0x5a5a5a), onText: rgb(0x000000), bad: rgb(0xff9087),
         mark: rgb(0xffffff), key: rgb(0xffffff), onKey: rgb(0x000000))
 
     private static let light = Look(
-        glass: rgb(0xffffff, 0.94),
+        glass: rgb(0xffffff),
         text: rgb(0x000000), soft: rgb(0x555555), line: rgb(0x000000, 0.30), selected: rgb(0x000000, 0.22), hover: rgb(0x000000, 0.08),
         fill: rgb(0x000000, 0.16), fillHover: rgb(0x000000, 0.24), raised: rgb(0xffffff),
         panel: rgb(0xffffff), edge: rgb(0xc8c8c8), onText: rgb(0xffffff), bad: rgb(0xb3261e),

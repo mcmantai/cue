@@ -2,6 +2,28 @@ import Foundation
 
 public enum Theme: String, Codable, CaseIterable, Sendable { case system = "System", light = "Light", dark = "Dark" }
 
+/// Where Cue's colour comes from.
+public enum Coloring: String, Codable, CaseIterable, Sendable { case app = "From the app", one = "One color", none = "None" }
+
+/// The colours to choose from, light enough for black text. That of the Mac is only known to macOS.
+public enum Swatch: String, Codable, CaseIterable, Sendable {
+    case mac = "Mac accent", red = "Red", orange = "Orange", yellow = "Yellow", green = "Green", teal = "Teal", blue = "Blue", purple = "Purple", pink = "Pink"
+
+    var hex: UInt32? {
+        switch self {
+        case .mac: nil
+        case .red: 0xff7a70
+        case .orange: 0xff8c38
+        case .yellow: 0xf0c040
+        case .green: 0x5fcf6e
+        case .teal: 0x4cc9c0
+        case .blue: 0x5aa9ff
+        case .purple: 0xb48cff
+        case .pink: 0xff7fb6
+        }
+    }
+}
+
 /// A name of the user's own for the app at `path`.
 public struct Alias: Codable, Equatable, Sendable {
     public var name: String
@@ -25,6 +47,11 @@ public struct Prefs: Codable, Equatable, Sendable {
     public var aliases: [Alias] = []
     /// Where to search the web, once that was chosen. Until then it isn't in the file, which stays as earlier versions know it.
     public var engine: Engine?
+    /// How Cue looks, each once it was chosen, like the engine.
+    public var coloring: Coloring?
+    public var swatch: Swatch?
+    public var glow: Bool?
+    public var solid: Bool?
     /// The folder with the repos, the apps they open in, once those were chosen, and where the last few opened are.
     public var folder: String?
     public var editor: Opener?
@@ -35,7 +62,7 @@ public struct Prefs: Codable, Equatable, Sendable {
 
     /// Up to 0.3.1 "editor" was only a name, and those versions can't read anything else there.
     private enum CodingKeys: String, CodingKey {
-        case hotkey, theme, updates, skipped, recent, favorites, hidden, aliases, engine, folder, lately, reposHotkey
+        case hotkey, theme, updates, skipped, recent, favorites, hidden, aliases, engine, folder, lately, reposHotkey, coloring, swatch, glow, solid
         case editor = "editorApp", terminal = "terminalApp"
     }
     private enum OldKeys: String, CodingKey { case editor }
@@ -55,6 +82,10 @@ public struct Prefs: Codable, Equatable, Sendable {
         hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? hidden
         aliases = try c.decodeIfPresent([Alias].self, forKey: .aliases) ?? aliases
         engine = try c.decodeIfPresent(Engine.self, forKey: .engine)
+        coloring = try c.decodeIfPresent(Coloring.self, forKey: .coloring)
+        swatch = try c.decodeIfPresent(Swatch.self, forKey: .swatch)
+        glow = try c.decodeIfPresent(Bool.self, forKey: .glow)
+        solid = try c.decodeIfPresent(Bool.self, forKey: .solid)
         folder = try c.decodeIfPresent(String.self, forKey: .folder)
         editor = try c.decodeIfPresent(Opener.self, forKey: .editor)
         if editor == nil, let name = try decoder.container(keyedBy: OldKeys.self).decodeIfPresent(String.self, forKey: .editor) { editor = Opener.editors.first { $0.name == name } }

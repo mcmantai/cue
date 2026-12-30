@@ -24,6 +24,8 @@ public enum Why: Error, Sendable { case network, untrusted, system, place, insta
     /// Whether macOS was asked for less transparency, or less motion.
     var opaque: Bool { get }
     var still: Bool { get }
+    /// The accent colour chosen in System Settings, as 0xRRGGBB, light enough for black text.
+    var accent: UInt32 { get }
 
     func open(_ path: String)
     func reveal(_ path: String)

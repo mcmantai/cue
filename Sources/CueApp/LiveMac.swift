@@ -28,6 +28,11 @@ final class LiveMac: Mac {
     var opaque: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
     var still: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
+    var accent: UInt32 {
+        guard let c = NSColor.controlAccentColor.usingColorSpace(.sRGB) else { return 0 }
+        return lit(SIMD3(Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent)))
+    }
+
     // MARK: Apps
 
     func open(_ path: String) {

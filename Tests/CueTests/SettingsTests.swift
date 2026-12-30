@@ -41,7 +41,11 @@ import Testing
         #expect(s.recording && s.value(.shortcut) == "Press keys…")
         // A click elsewhere only ends that.
         s.send(.press(1))
-        #expect(!s.recording && now() == .theme && s.prefs.theme == .system)
+        #expect(!s.recording && now() == .appearance && s.value(.appearance).isEmpty && s.note(.appearance) == "How Cue looks")
+        b.press(.right)
+        #expect(s.prefs.theme == .system)
+        b.press(.enter)
+        #expect(s.page == .appearance && s.settings == [.theme, .coloring, .glow, .background] && now() == .theme)
         b.press(.left)
         #expect(s.prefs.theme == .system)
         b.press(.right)
@@ -49,6 +53,8 @@ import Testing
         b.press(.enter)
         b.press(.enter)
         #expect(s.prefs.theme == .system)
+        b.press(.escape)
+        #expect(s.page == .settings && now() == .appearance)
         b.press(.tab)
         b.press(.right)
         #expect(now() == .login && s.login == .on)
@@ -81,9 +87,50 @@ import Testing
         #expect(s.listHeight <= Launcher.height + Launcher.foot)
     }
 
+    @Test func cueHasTheColorOfTheAppOrOneOfItsOwnOrNone() {
+        b.type("mail")
+        #expect(s.accent == 0x3399ff && s.glows && !s.opaque)
+        b.press(.char(","), .cmd)
+        s.send(.openAppearance)
+        func now() -> Setting { s.settings[s.chosen] }
+        b.press(.down)
+        b.press(.right)
+        #expect(now() == .coloring && s.coloring == .one && s.settings == [.theme, .coloring, .swatch, .glow, .background])
+        // That of the Mac, until another is chosen.
+        #expect(s.swatch == .mac && s.accent == b.mac.accent)
+        b.press(.down)
+        b.press(.right)
+        #expect(now() == .swatch && s.note(.swatch) == "Red" && s.accent == 0xff7a70 && b.saved.swatch == .red)
+        b.press(.down)
+        b.press(.left)
+        // Without the glow the colour stays.
+        #expect(now() == .glow && !s.glows && s.accent == 0xff7a70 && b.saved.glow == false)
+        b.press(.down)
+        b.press(.enter)
+        #expect(now() == .background && s.opaque && b.saved.solid == true)
+        b.press(.enter)
+        #expect(!s.opaque)
+        s.send(.coloring(.none))
+        #expect(s.accent == 0 && s.settings == [.theme, .coloring, .background] && b.saved.coloring == Coloring.none)
+        b.reopen()
+        b.type("mail")
+        #expect(s.accent == 0)
+        s.send(.coloring(.app))
+        #expect(s.accent == 0x3399ff)
+    }
+
+    @Test func cueStaysSolidWhereTheMacHasLessTransparency() {
+        b.mac.opaque = true
+        b.reopen()
+        s.send(.openAppearance)
+        #expect(s.opaque && s.value(.background) == "Solid" && s.options(.background).isEmpty && !s.note(.background).isEmpty)
+        s.send(.solid(false))
+        #expect(s.opaque)
+    }
+
     @Test func settingsAreFoundByWhatTheyCanBe() {
         b.press(.char(","), .cmd)
-        for (text, found) in [("goo", [Setting.web]), ("dark", [.theme]), ("hidden", [.yours]), ("quit", [.quit]), ("zzz", [])] {
+        for (text, found) in [("goo", [Setting.web]), ("dark", [.appearance]), ("theme", [.appearance]), ("glow", [.appearance]), ("hidden", [.yours]), ("quit", [.quit]), ("zzz", [])] {
             s.send(.typed(text))
             #expect(s.settings == found)
         }
